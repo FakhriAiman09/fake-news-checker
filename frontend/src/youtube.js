@@ -14,11 +14,25 @@ export async function getTranscript(videoUrl) {
     throw new Error("Invalid YouTube URL. Paste a link like youtube.com/watch?v=...");
   }
 
-  const res = await fetch(
-    `http://localhost:3001/transcript?url=${encodeURIComponent(videoUrl)}`
-  );
+  let res;
+  try {
+    res = await fetch(`http://localhost:3001/transcript?url=${encodeURIComponent(videoUrl)}`);
+  } catch {
+    throw new Error(
+      "Cannot reach the backend. Make sure the Python server is running: cd backend && python server.py"
+    );
+  }
 
-  const data = await res.json();
+  const text = await res.text();
+
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(
+      "Backend returned an unexpected response. Make sure the Python server is running on port 3001: cd backend && python server.py"
+    );
+  }
 
   if (!res.ok) {
     throw new Error(data.error || "Backend error.");
