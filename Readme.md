@@ -27,6 +27,8 @@ This project aims to empower users with instant credibility insights so they can
 - Assigns confidence score
 - Provide supporting context
 
+## Application workflow
+
 
 
 
