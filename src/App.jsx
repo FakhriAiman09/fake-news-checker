@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "./App.css";
 import { factCheck } from "./api";
+import { getTranscript } from "./youtube";
 
 const DEMO = `Breaking news everyone! Scientists just confirmed that drinking 3 cups of coffee per day reduces your risk of cancer by 50 percent. NASA officially announced they discovered liquid water on Mars last week. The US government just passed a law banning all single-use plastics starting January 2025. Eating carrots actually improves your eyesight — that's been proven by multiple studies. Also, climate scientists are now saying global temperatures have NOT risen in the last 10 years and global warming is actually slowing down.`;
 
@@ -12,7 +13,9 @@ const VERDICT_COLOR = {
 };
 
 export default function App() {
+  const [youtubeUrl,  setYoutubeUrl]  = useState("");
   const [transcript, setTranscript] = useState("");
+  const [fetching,   setFetching]   = useState(false);
   const [loading,    setLoading]    = useState(false);
   const [progress,   setProgress]   = useState(0);
   const [progLabel,  setProgLabel]  = useState("");
@@ -22,6 +25,21 @@ export default function App() {
   function prog(pct, label) {
     setProgress(pct);
     setProgLabel(label);
+  }
+
+  async function fetchFromYoutube() {
+    if (!youtubeUrl.trim()) { setError("Paste a YouTube URL first."); return; }
+    setError("");
+    setFetching(true);
+    setTranscript("");
+    try {
+      const text = await getTranscript(youtubeUrl.trim());
+      setTranscript(text);
+    } catch (err) {
+      setError("YouTube error: " + err.message);
+    } finally {
+      setFetching(false);
+    }
   }
 
   async function analyze() {
@@ -76,6 +94,28 @@ export default function App() {
             Paste any video transcript. GPT-4o mini extracts every factual claim
             and gives you a verdict for each one.
           </p>
+        </div>
+
+        {/* YouTube URL */}
+        <div className="api-section">
+          <span className="field-label">YouTube URL (optional)</span>
+          <div style={{ display: "flex", gap: 10 }}>
+            <input
+              type="text"
+              className="api-input"
+              placeholder="https://www.youtube.com/watch?v=..."
+              value={youtubeUrl}
+              onChange={e => setYoutubeUrl(e.target.value)}
+            />
+            <button
+              className="btn-primary"
+              onClick={fetchFromYoutube}
+              disabled={fetching}
+              style={{ whiteSpace: "nowrap" }}
+            >
+              {fetching ? "Fetching…" : "Get transcript"}
+            </button>
+          </div>
         </div>
 
         {/* Transcript */}
