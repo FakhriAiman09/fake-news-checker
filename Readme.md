@@ -3,6 +3,7 @@
 # **AI and Fake News Fact Checker**
 
 Group Name: <ins>Melayu Pineford </ins>
+
 Group Members:  
 Arif Aiman Saiful Bahari (aps7393@psu.edu)
 Hazrul Adib Abdullah Azra (hpa5220@psu.edu)
@@ -26,6 +27,8 @@ This project aims to empower users with instant credibility insights so they can
 - Analyze video in real time
 - Assigns confidence score
 - Provide supporting context
+
+## Application workflow
 
 
 
