@@ -2,9 +2,17 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from youtube_transcript_api import YouTubeTranscriptApi
 from urllib.parse import urlparse, parse_qs
+import firebase_admin
+from firebase_admin import credentials, firestore
+import os
 
 app = Flask(__name__)
 CORS(app, origins=["http://localhost:5173"])
+
+# Initialize Firebase
+cred = credentials.Certificate("firebase-key.json")
+firebase_admin.initialize_app(cred)
+db = firestore.client()
 
 def get_video_id(url):
     try:
@@ -20,7 +28,6 @@ def get_video_id(url):
 @app.route("/transcript")
 def transcript():
     url = request.args.get("url")
-
     if not url:
         return jsonify({"error": "Missing url parameter."}), 400
 
@@ -32,13 +39,49 @@ def transcript():
         ytt = YouTubeTranscriptApi()
         fetched = ytt.fetch(video_id)
         text = " ".join(snippet.text for snippet in fetched)
-        return jsonify({"transcript": text})
+        return jsonify({"transcript": text, "videoId": video_id})
 
     except Exception as e:
         msg = str(e)
         if "disabled" in msg.lower() or "no transcript" in msg.lower():
-            return jsonify({"error": "No captions available for this video. Paste the transcript manually."}), 404
+            return jsonify({"error": "No captions available for this video."}), 404
         return jsonify({"error": "Could not fetch transcript: " + msg}), 500
+
+
+@app.route("/results", methods=["GET"])
+def get_results():
+    video_id = request.args.get("videoId")
+    if not video_id:
+        return jsonify({"error": "Missing videoId parameter."}), 400
+
+    # Check Firestore for existing results
+    doc = db.collection("fact_checks").document(video_id).get()
+    if doc.exists:
+        print(f"Cache hit for {video_id}")
+        return jsonify({"cached": True, "data": doc.to_dict()})
+
+    return jsonify({"cached": False})
+
+
+@app.route("/results", methods=["POST"])
+def save_results():
+    body = request.get_json()
+    video_id = body.get("videoId")
+    claims   = body.get("claims")
+
+    if not video_id or not claims:
+        return jsonify({"error": "Missing videoId or claims."}), 400
+
+    # Save to Firestore under the video ID
+    db.collection("fact_checks").document(video_id).set({
+        "videoId": video_id,
+        "claims":  claims,
+        "cachedAt": firestore.SERVER_TIMESTAMP,
+    })
+
+    print(f"Saved results for {video_id}")
+    return jsonify({"saved": True})
+
 
 if __name__ == "__main__":
     print("✅ Python backend running at http://localhost:3001")
