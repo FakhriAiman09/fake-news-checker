@@ -3,7 +3,7 @@
   "name": "FactCheckTT",
   "description": "AI-powered fact checker for videos, articles, and images",
   "version": "1.0.0",
-  "permissions": ["sidePanel", "activeTab", "scripting"],
+  "permissions": ["sidePanel", "activeTab", "scripting", "tabs"],
   "host_permissions": [
     "http://localhost:3001/*",
     "https://api.openai.com/*",

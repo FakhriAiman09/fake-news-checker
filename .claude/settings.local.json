@@ -4,7 +4,8 @@
       "Bash(npm run:*)",
       "Bash(npm install:*)",
       "Bash(node -e \"const p = require\\(''./node_modules/@ffmpeg/ffmpeg/package.json''\\); console.log\\(p.version\\)\")",
-      "Bash(\"c:/Users/USER/Documents/GitHub/fake-news-checker/frontend/src/App.css\")"
+      "Bash(\"c:/Users/USER/Documents/GitHub/fake-news-checker/frontend/src/App.css\")",
+      "Bash(find c:UsersUSERDocumentsGitHubfake-news-checkerfrontend -not -path */node_modules/* -type f)"
     ]
   }
 }
