@@ -137,6 +137,12 @@ export default function App() {
           >
             🖼️ Image
           </button>
+          <button
+            className={`mode-tab${mode === "tiktok" ? " mode-tab--active" : ""}`}
+            onClick={() => setMode("tiktok")}
+          >
+            🎵 TikTok Video
+          </button>
         </div>
 
         <div className="mode-panel">
@@ -190,6 +196,7 @@ export default function App() {
           )}
 
           {mode === "image" && <ImageCheck />}
+          {mode === "tiktok" && <TikTokChecker />}
         </div>
       </main>
     </div>
