@@ -79,6 +79,30 @@ async function callGPT(transcript, sourceLanguageName = null, sourceLanguage = n
   }
 }
 
+export async function checkImageForAI(base64Image, mimeType = "image/jpeg") {
+  const res = await fetch(`${BASE_URL}/check-image`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: base64Image, mimeType }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Backend error ${res.status}`);
+  return data;
+}
+
+export async function checkImageForAI(base64Image, mimeType = "image/jpeg") {
+  const res = await fetch(`${BASE_URL}/check-image`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: base64Image, mimeType }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Backend error ${res.status}`);
+  return data;
+}
+
 export async function factCheck(transcript, videoId = null, options = {}) {
   console.log("[factCheck] Called with videoId:", videoId);
 

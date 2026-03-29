@@ -13,7 +13,6 @@ export default function TranscriptInput({
   return (
     <>
       <div className="api-section">
-        <span className="field-label">YouTube URL (optional)</span>
         <div className="input-row">
           <input
             type="text"
