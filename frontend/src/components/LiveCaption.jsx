@@ -27,13 +27,25 @@ export default function LiveCaption() {
     }
   }, [transcript, interim]);
 
-  function startListening() {
+  async function startListening() {
     if (!SpeechRecognition) return;
+
+    // Extensions run on chrome-extension:// origin, which needs its own mic
+    // permission. Calling getUserMedia first triggers the permission prompt and
+    // ensures SpeechRecognition doesn't get "not-allowed".
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop()); // release immediately; SR manages its own stream
+    } catch (err) {
+      setError("Microphone error: " + (err.name === "NotAllowedError" ? "permission denied" : err.message));
+      setPhase("error");
+      return;
+    }
 
     const recognition = new SpeechRecognition();
     recognition.continuous     = true;
     recognition.interimResults = true;
-    recognition.lang           = "";   // use browser default language
+    recognition.lang           = navigator.language || "en-US";
 
     recognition.onresult = (event) => {
       let finalChunk = "";
@@ -63,8 +75,9 @@ export default function LiveCaption() {
     };
 
     recognition.onend = () => {
-      // Auto-restart unless we stopped it intentionally
-      if (recognitionRef.current === recognition && phase === "listening") {
+      // Auto-restart unless we stopped it intentionally (recognitionRef is
+      // cleared by stopListening, so this is the reliable check)
+      if (recognitionRef.current === recognition) {
         try { recognition.start(); } catch { /* already stopped */ }
       }
     };

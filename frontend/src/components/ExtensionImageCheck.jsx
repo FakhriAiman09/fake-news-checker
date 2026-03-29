@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { checkImageForAI } from "../Api";
-import { captureScreenshot, pickImageFromPage } from "../extensionCapture";
+import { captureScreenshot, snipFromPage } from "../extensionCapture";
 
 const VERDICT_LABEL = {
   LIKELY_AI:   "Likely AI-Generated",
@@ -44,15 +44,15 @@ export default function ExtensionImageCheck() {
     }
   }
 
-  // --- Pick image from page ---
+  // --- Snip area from page ---
   async function handlePickFromPage() {
     setError("");
     setPicking(true);
     try {
-      const data = await pickImageFromPage();
+      const data = await snipFromPage();
       if (data) setImageData(data);
     } catch (err) {
-      setError("Could not pick image: " + err.message);
+      setError("Could not snip area: " + err.message);
     } finally {
       setPicking(false);
     }
@@ -113,12 +113,13 @@ export default function ExtensionImageCheck() {
             <div className="spinner" />
           ) : (
             <svg className="w-5 h-5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
+              <rect x="3" y="3" width="18" height="18" rx="1" strokeDasharray="4 2" />
+              <path d="M9 3v18M15 3v18M3 9h18M3 15h18" strokeOpacity="0.4" strokeWidth="1" />
+              <path d="M8 8l8 8M16 8l-8 8" strokeWidth="1.4" />
             </svg>
           )}
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-            {picking ? "Click an image..." : "Pick from page"}
+            {picking ? "Drag to snip..." : "Snip area"}
           </span>
         </button>
 
