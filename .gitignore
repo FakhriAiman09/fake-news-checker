@@ -24,4 +24,7 @@ backend/.env
 backend/.env.local
 frontend/.env
 frontend/.env.local
+
+# Secrets
 backend/firebase-key.json
+*.json.key
