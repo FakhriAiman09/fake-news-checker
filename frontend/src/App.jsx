@@ -1,5 +1,4 @@
 import { useState, useEffect, lazy, Suspense } from "react";
-const TikTokChecker = lazy(() => import("./components/TikTokChecker"));
 import "./App.css";
 import { factCheck } from "./Api";
 import { getTranscript, getVideoId } from "./youtube";
@@ -13,6 +12,8 @@ import ClaimCard from "./components/ClaimCard";
 import ImageCheck from "./components/ImageCheck";
 import ExtensionPanel from "./components/ExtensionPanel";
 import { IS_EXTENSION } from "./pageGrabber";
+
+const TikTokChecker = lazy(() => import("./components/TikTokChecker"));
 
 export default function App() {
   const [theme,       setTheme]       = useState("dark");
@@ -29,6 +30,9 @@ export default function App() {
   const [youtubeUrl,  setYoutubeUrl]  = useState("");
   const [videoId,     setVideoId]     = useState(null);
   const [transcript,  setTranscript]  = useState("");
+  const [snippets,    setSnippets]    = useState([]);
+  const [sourceLanguage, setSourceLanguage] = useState(null);
+  const [sourceLanguageName, setSourceLanguageName] = useState(null);
   const [fetching,    setFetching]    = useState(false);
   const [loading,     setLoading]     = useState(false);
   const [progress,    setProgress]    = useState(0);
@@ -49,13 +53,19 @@ export default function App() {
     setFetching(true);
     setTranscript("");
     setVideoId(null);
+    setSnippets([]);
+    setSourceLanguage(null);
+    setSourceLanguageName(null);
     try {
       const id   = getVideoId(youtubeUrl.trim());
       console.log("[fetch] Extracted videoId:", id);
-      const text = await getTranscript(youtubeUrl.trim());
-      console.log("[fetch] Got transcript, length:", text.length);
-      setTranscript(text);
-      setVideoId(id);
+      const data = await getTranscript(youtubeUrl.trim());
+      console.log("[fetch] Got transcript, length:", data.transcript.length, "snippets:", data.snippets?.length || 0);
+      setTranscript(data.transcript || "");
+      setVideoId(data.videoId || id);
+      setSnippets(data.snippets || []);
+      setSourceLanguage(data.sourceLanguage || null);
+      setSourceLanguageName(data.sourceLanguageName || null);
     } catch (err) {
       setError("YouTube error: " + err.message);
     } finally {
@@ -77,7 +87,11 @@ export default function App() {
 
     try {
       prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");
-      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId);
+      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId, {
+        snippets,
+        sourceLanguage,
+        sourceLanguageName,
+      });
 
       console.log("[analyze] Done — fromCache:", cached, "claims:", result.length);
 
@@ -198,7 +212,7 @@ export default function App() {
 
           {mode === "image" && <ImageCheck />}
           {mode === "tiktok" && (
-            <Suspense fallback={<div className="loading-label">Loading…</div>}>
+            <Suspense fallback={<div className="loading-card">Loading TikTok checker...</div>}>
               <TikTokChecker />
             </Suspense>
           )}
