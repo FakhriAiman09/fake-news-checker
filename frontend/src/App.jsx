@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
+const TikTokChecker = lazy(() => import("./components/TikTokChecker"));
 import "./App.css";
 import { factCheck } from "./Api";
 import { getTranscript, getVideoId } from "./youtube";
@@ -196,7 +197,11 @@ export default function App() {
           )}
 
           {mode === "image" && <ImageCheck />}
-          {mode === "tiktok" && <TikTokChecker />}
+          {mode === "tiktok" && (
+            <Suspense fallback={<div className="loading-label">Loading…</div>}>
+              <TikTokChecker />
+            </Suspense>
+          )}
         </div>
       </main>
     </div>
