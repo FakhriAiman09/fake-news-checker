@@ -10,6 +10,7 @@ import LoadingCard from "./components/LoadingCard";
 import ResultsSummary from "./components/ResultsSummary";
 import ClaimCard from "./components/ClaimCard";
 import ImageCheck from "./components/ImageCheck";
+import TikTokChecker from "./components/TikTokChecker";
 
 export default function App() {
   const [theme,       setTheme]       = useState("dark");
@@ -170,6 +171,12 @@ export default function App() {
           >
             🖼️ Image
           </button>
+          <button
+            className={`mode-tab${mode === "tiktok" ? " mode-tab--active" : ""}`}
+            onClick={() => setMode("tiktok")}
+          >
+            🎵 TikTok Video
+          </button>
         </div>
 
         {mode === "text" && (
@@ -224,6 +231,8 @@ export default function App() {
         )}
 
         {mode === "image" && <ImageCheck />}
+
+        {mode === "tiktok" && <TikTokChecker />}
       </main>
     </div>
   );
