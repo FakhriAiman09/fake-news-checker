@@ -3,7 +3,7 @@ export default function Hero() {
     <div className="hero">
       <div className="hero-eyebrow">AI Fact Checker</div>
       <h1>
-        Is this TikTok<br />
+        Is this YouTube<br />
         <span className="dim">actually true?</span>
       </h1>
       <p className="hero-sub">
