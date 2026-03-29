@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "FactCheckTT",
+  "description": "AI-powered fact checker for videos, articles, and images",
+  "version": "1.0.0",
+  "permissions": ["sidePanel", "activeTab", "scripting"],
+  "host_permissions": [
+    "http://localhost:3001/*",
+    "https://api.openai.com/*",
+    "<all_urls>"
+  ],
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open FactCheckTT"
+  }
+}
