@@ -11,8 +11,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    // ffmpeg.wasm uses workers + WASM — Vite cannot pre-bundle it
-    exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/core'],
+    include: ['@ffmpeg/ffmpeg'],
   },
   build: {
     rollupOptions: {
