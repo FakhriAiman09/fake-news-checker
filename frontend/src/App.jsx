@@ -9,9 +9,11 @@ import TranscriptInput from "./components/TranscriptInput";
 import LoadingCard from "./components/LoadingCard";
 import ResultsSummary from "./components/ResultsSummary";
 import ClaimCard from "./components/ClaimCard";
+import ImageCheck from "./components/ImageCheck";
 
 export default function App() {
   const [theme,       setTheme]       = useState("dark");
+  const [mode,        setMode]        = useState("text");
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -109,50 +111,71 @@ export default function App() {
       <main className="main">
         <Hero />
 
-        <TranscriptInput
-          youtubeUrl={youtubeUrl}
-          setYoutubeUrl={setYoutubeUrl}
-          transcript={transcript}
-          setTranscript={setTranscript}
-          fetching={fetching}
-          loading={loading}
-          onFetchYoutube={fetchFromYoutube}
-          onAnalyze={analyze}
-        />
+        <div className="mode-tabs">
+          <button
+            className={`mode-tab${mode === "text"  ? " mode-tab--active" : ""}`}
+            onClick={() => setMode("text")}
+          >
+            📝 Youtube URL
+          </button>
+          <button
+            className={`mode-tab${mode === "image" ? " mode-tab--active" : ""}`}
+            onClick={() => setMode("image")}
+          >
+            🖼️ Image
+          </button>
+        </div>
 
-        {error && <div className="error-card">{error}</div>}
-
-        {loading && <LoadingCard progress={progress} label={progLabel} />}
-
-        {claims && counts && (
+        {mode === "text" && (
           <>
-            <ResultsSummary
-              counts={counts}
-              activeFilter={filter}
-              onFilter={setFilter}
+            <TranscriptInput
+              youtubeUrl={youtubeUrl}
+              setYoutubeUrl={setYoutubeUrl}
+              transcript={transcript}
+              setTranscript={setTranscript}
+              fetching={fetching}
+              loading={loading}
+              onFetchYoutube={fetchFromYoutube}
+              onAnalyze={analyze}
             />
 
-            {fromCache && (
-              <div style={{
-                display: "inline-flex", alignItems: "center", gap: 6,
-                background: "rgba(37,244,238,0.08)",
-                border: "1px solid rgba(37,244,238,0.2)",
-                color: "#25f4ee", fontSize: 12, padding: "6px 14px",
-                borderRadius: 20, marginBottom: 16
-              }}>
-                ⚡ Loaded from cache — no API call used
-              </div>
-            )}
+            {error && <div className="error-card">{error}</div>}
 
-            <div className="claims-list">
-              {visibleClaims.length === 0 ? (
-                <div className="empty-filter">No claims match this filter.</div>
-              ) : (
-                visibleClaims.map((c, i) => <ClaimCard key={i} claim={c} />)
-              )}
-            </div>
+            {loading && <LoadingCard progress={progress} label={progLabel} />}
+
+            {claims && counts && (
+              <>
+                <ResultsSummary
+                  counts={counts}
+                  activeFilter={filter}
+                  onFilter={setFilter}
+                />
+
+                {fromCache && (
+                  <div style={{
+                    display: "inline-flex", alignItems: "center", gap: 6,
+                    background: "rgba(37,244,238,0.08)",
+                    border: "1px solid rgba(37,244,238,0.2)",
+                    color: "#25f4ee", fontSize: 12, padding: "6px 14px",
+                    borderRadius: 20, marginBottom: 16
+                  }}>
+                    ⚡ Loaded from cache — no API call used
+                  </div>
+                )}
+
+                <div className="claims-list">
+                  {visibleClaims.length === 0 ? (
+                    <div className="empty-filter">No claims match this filter.</div>
+                  ) : (
+                    visibleClaims.map((c, i) => <ClaimCard key={i} claim={c} />)
+                  )}
+                </div>
+              </>
+            )}
           </>
         )}
+
+        {mode === "image" && <ImageCheck />}
       </main>
     </div>
   );
