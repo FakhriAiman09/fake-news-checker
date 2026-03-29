@@ -12,7 +12,6 @@ import ClaimCard from "./components/ClaimCard";
 import ImageCheck from "./components/ImageCheck";
 import ExtensionPanel from "./components/ExtensionPanel";
 import { IS_EXTENSION } from "./pageGrabber";
-import TikTokChecker from "./components/TikTokChecker";
 
 export default function App() {
   const [theme,       setTheme]       = useState("dark");
@@ -29,9 +28,6 @@ export default function App() {
   const [youtubeUrl,  setYoutubeUrl]  = useState("");
   const [videoId,     setVideoId]     = useState(null);
   const [transcript,  setTranscript]  = useState("");
-  const [transcriptSnippets, setTranscriptSnippets] = useState([]);
-  const [sourceLanguage, setSourceLanguage] = useState(null);
-  const [sourceLanguageName, setSourceLanguageName] = useState(null);
   const [fetching,    setFetching]    = useState(false);
   const [loading,     setLoading]     = useState(false);
   const [progress,    setProgress]    = useState(0);
@@ -46,33 +42,19 @@ export default function App() {
     setProgLabel(label);
   }
 
-  function handleTranscriptChange(value) {
-    setTranscript(value);
-    setTranscriptSnippets([]);
-    setVideoId(null);
-    setSourceLanguage(null);
-    setSourceLanguageName(null);
-  }
-
   async function fetchFromYoutube() {
     if (!youtubeUrl.trim()) { setError("Paste a YouTube URL first."); return; }
     setError("");
     setFetching(true);
     setTranscript("");
-    setTranscriptSnippets([]);
     setVideoId(null);
-    setSourceLanguage(null);
-    setSourceLanguageName(null);
     try {
-      const id = getVideoId(youtubeUrl.trim());
+      const id   = getVideoId(youtubeUrl.trim());
       console.log("[fetch] Extracted videoId:", id);
-      const data = await getTranscript(youtubeUrl.trim());
-      console.log("[fetch] Got transcript, length:", data.transcript.length);
-      setTranscript(data.transcript);
-      setTranscriptSnippets(Array.isArray(data.snippets) ? data.snippets : []);
-      setVideoId(data.videoId || id);
-      setSourceLanguage(data.sourceLanguage || null);
-      setSourceLanguageName(data.sourceLanguageName || null);
+      const text = await getTranscript(youtubeUrl.trim());
+      console.log("[fetch] Got transcript, length:", text.length);
+      setTranscript(text);
+      setVideoId(id);
     } catch (err) {
       setError("YouTube error: " + err.message);
     } finally {
@@ -94,11 +76,7 @@ export default function App() {
 
     try {
       prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");
-      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId, {
-        sourceLanguage,
-        sourceLanguageName,
-        snippets: transcriptSnippets,
-      });
+      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId);
 
       console.log("[analyze] Done — fromCache:", cached, "claims:", result.length);
 
@@ -119,8 +97,7 @@ export default function App() {
     total: claims.length,
     true:  claims.filter(c => c.verdict === "TRUE").length,
     false: claims.filter(c => c.verdict === "FALSE").length,
-    misleading: claims.filter(c => c.verdict === "MISLEADING").length,
-    unverifiable: claims.filter(c => c.verdict === "UNVERIFIABLE").length,
+    other: claims.filter(c => !["TRUE", "FALSE"].includes(c.verdict)).length,
   };
 
   const visibleClaims = claims
@@ -128,30 +105,6 @@ export default function App() {
       ? claims
       : claims.filter(c => (c.verdict || "UNVERIFIABLE").toUpperCase() === filter)
     : [];
-
-  const sortedVisibleClaims = [...visibleClaims].sort((a, b) => {
-    const aHasTimestamp = typeof a.timestampStart === "number";
-    const bHasTimestamp = typeof b.timestampStart === "number";
-
-    if (aHasTimestamp && bHasTimestamp) {
-      return a.timestampStart - b.timestampStart;
-    }
-
-    if (aHasTimestamp) return -1;
-    if (bHasTimestamp) return 1;
-
-    const aHasSnippet = Number.isInteger(a.primarySnippetIndex);
-    const bHasSnippet = Number.isInteger(b.primarySnippetIndex);
-
-    if (aHasSnippet && bHasSnippet) {
-      return a.primarySnippetIndex - b.primarySnippetIndex;
-    }
-
-    if (aHasSnippet) return -1;
-    if (bHasSnippet) return 1;
-
-    return 0;
-  });
 
   if (IS_EXTENSION) {
     return (
@@ -199,7 +152,7 @@ export default function App() {
                 youtubeUrl={youtubeUrl}
                 setYoutubeUrl={setYoutubeUrl}
                 transcript={transcript}
-                setTranscript={handleTranscriptChange}
+                setTranscript={setTranscript}
                 fetching={fetching}
                 loading={loading}
                 onFetchYoutube={fetchFromYoutube}
@@ -231,12 +184,10 @@ export default function App() {
                   )}
 
                   <div className="claims-list">
-                    {sortedVisibleClaims.length === 0 ? (
+                    {visibleClaims.length === 0 ? (
                       <div className="empty-filter">No claims match this filter.</div>
                     ) : (
-                      sortedVisibleClaims.map((c, i) => (
-                      <ClaimCard key={i} claim={c} videoId={videoId} />
-                    ))
+                      visibleClaims.map((c, i) => <ClaimCard key={i} claim={c} />)
                     )}
                   </div>
                 </>
@@ -245,8 +196,7 @@ export default function App() {
           )}
 
           {mode === "image" && <ImageCheck />}
-
-        {mode === "tiktok" && <TikTokChecker />}
+          {mode === "tiktok" && <TikTokChecker />}
         </div>
       </main>
     </div>

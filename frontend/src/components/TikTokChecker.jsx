@@ -293,7 +293,7 @@ export default function TikTokChecker() {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "GPT-4o API error " + res.status);
+      throw new Error(err?.error?.message || "GPT-4.1 API error " + res.status);
     }
 
     const data = await res.json();
