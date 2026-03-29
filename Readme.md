@@ -9,7 +9,7 @@ Group Members:
 - Hazrul Adib Abdullah Azra (hpa5220@psu.edu)
 - Muhammad Fakhri Aiman Amrenorman (mba6052@psu.edu)
 - Muhammad Danish Zahin Rafizal (mjr7066@psu.edu)
-- Muhammad Faheem Iman (mbm7273@psu.edu)
+- Faheem Iman Mohammad (mbm7273@psu.edu)
 
 ## Overview
 Siasat is a web-based fact-checking tool that helps users verify the content they consume online. It supports YouTube and TikTok video analysis, AI-generated image detection, and a Chrome extension for scanning news articles and text-heavy sites like Reddit. By extracting transcripts, scanning images, and evaluating written content, Siasat returns credibility assessments so users can make informed decisions about what they see and read.
