@@ -1,0 +1,739 @@
+/* ── reset & base ───────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #f5f5f4;
+  color: #111827;
+  min-height: 100vh;
+}
+
+/* ── layout ─────────────────────────────────────────────────────────────── */
+.app {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── header ─────────────────────────────────────────────────────────────── */
+.header { margin-bottom: 4px; }
+
+.header-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.header-badge {
+  background: #111827;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.header-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.header-tag {
+  margin-left: auto;
+  font-size: 11px;
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-weight: 600;
+}
+
+.header-sub {
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+/* ── steps ──────────────────────────────────────────────────────────────── */
+.steps {
+  display: flex;
+  align-items: center;
+}
+
+.step-wrapper {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.step-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.step-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e5e7eb;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.step-circle.done    { background: #111827; color: #fff; }
+.step-circle.current { background: #374151; color: #fff; box-shadow: 0 0 0 3px rgba(17,24,39,0.15); }
+
+.step-label {
+  font-size: 10px;
+  color: #9ca3af;
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.3;
+}
+.step-label.active { color: #111827; font-weight: 600; }
+
+.step-line {
+  height: 1px;
+  flex: 0.4;
+  background: #e5e7eb;
+  margin-bottom: 16px;
+  transition: background 0.2s;
+}
+.step-line.done { background: #111827; }
+
+/* ── form field ─────────────────────────────────────────────────────────── */
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+.field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.key-row { display: flex; gap: 8px; }
+
+.key-input {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: monospace;
+  color: #111827;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.key-input:focus { border-color: #6b7280; }
+
+.field-hint { font-size: 11px; color: #9ca3af; }
+
+/* ── buttons ────────────────────────────────────────────────────────────── */
+.btn-primary {
+  width: 100%;
+  padding: 13px;
+  background: #111827;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: background 0.15s;
+}
+.btn-primary:hover { background: #1f2937; }
+
+.btn-ghost {
+  padding: 0 14px;
+  height: 38px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #f9fafb;
+  cursor: pointer;
+  font-size: 12px;
+  color: #6b7280;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.btn-ghost:hover  { background: #f3f4f6; }
+.btn-ghost.small  { height: auto; padding: 4px 10px; font-size: 11px; }
+.btn-ghost.full   { width: 100%; height: auto; padding: 11px; font-size: 13px; margin-top: 6px; }
+
+/* ── upload zone ────────────────────────────────────────────────────────── */
+.upload-zone {
+  border: 2px dashed #d1d5db;
+  border-radius: 12px;
+  padding: 24px 20px;
+  text-align: center;
+  cursor: pointer;
+  background: #fff;
+  transition: border-color 0.2s, background 0.2s;
+}
+.upload-zone:hover   { border-color: #9ca3af; }
+.upload-zone.has-file { border-color: #111827; background: #fafafa; cursor: default; }
+
+.upload-icon  { color: #9ca3af; margin-bottom: 8px; display: flex; justify-content: center; }
+.upload-text  { font-size: 14px; font-weight: 500; color: #374151; }
+.upload-hint  { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+
+.file-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.file-icon { font-size: 22px; }
+.file-name { font-size: 14px; font-weight: 600; color: #111827; text-align: left; }
+.file-size { font-size: 12px; color: #6b7280; }
+
+/* ── video preview ──────────────────────────────────────────────────────── */
+.video-preview {
+  width: 100%;
+  border-radius: 10px;
+  max-height: 260px;
+  background: #000;
+  display: block;
+}
+
+/* ── progress ───────────────────────────────────────────────────────────── */
+.progress-box { display: flex; flex-direction: column; gap: 8px; animation: fadeIn 0.3s ease; }
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress-text { font-size: 13px; color: #374151; flex: 1; }
+.progress-pct  { font-size: 12px; color: #9ca3af; font-weight: 600; }
+
+.progress-track {
+  height: 5px;
+  background: #f3f4f6;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: #111827;
+  border-radius: 10px;
+  transition: width 0.4s ease;
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+}
+.progress-labels span {
+  font-size: 10px;
+  color: #d1d5db;
+  font-weight: 400;
+  transition: color 0.2s, font-weight 0.2s;
+}
+.progress-labels span.active { color: #111827; font-weight: 600; }
+
+/* ── spinner ────────────────────────────────────────────────────────────── */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #111827;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+/* ── error ──────────────────────────────────────────────────────────────── */
+.error-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #dc2626;
+  animation: fadeIn 0.3s ease;
+}
+
+/* ── results ────────────────────────────────────────────────────────────── */
+.results { display: flex; flex-direction: column; gap: 12px; animation: fadeIn 0.4s ease; }
+
+.transcript-details {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.transcript-details summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+}
+.transcript-text {
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.7;
+  margin-top: 10px;
+}
+
+.summary-box {
+  background: #111827;
+  border-radius: 12px;
+  padding: 16px 18px;
+  color: #fff;
+}
+.summary-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #9ca3af;
+  margin-bottom: 8px;
+}
+.summary-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #f9fafb;
+  margin-bottom: 14px;
+}
+.verdict-counts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.count-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+.count-badge.true      { background: #166534; color: #dcfce7; }
+.count-badge.false     { background: #991b1b; color: #fee2e2; }
+.count-badge.mixed     { background: #92400e; color: #fef3c7; }
+.count-badge.uncertain { background: #374151; color: #f3f4f6; }
+
+.claims-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9ca3af;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* ── claim card ─────────────────────────────────────────────────────────── */
+.claim-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.claim-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  cursor: pointer;
+  background: #fff;
+  transition: background 0.15s;
+}
+.claim-header:hover { background: #f9fafb; }
+
+.claim-index   { font-size: 12px; color: #9ca3af; min-width: 20px; }
+.claim-text    { flex: 1; font-size: 13px; color: #111827; font-weight: 500; line-height: 1.4; }
+.claim-chevron { color: #d1d5db; font-size: 11px; }
+
+.verdict-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.verdict-badge.verdict-true      { background: #dcfce7; color: #166534; }
+.verdict-badge.verdict-false     { background: #fee2e2; color: #991b1b; }
+.verdict-badge.verdict-mixed     { background: #fef3c7; color: #92400e; }
+.verdict-badge.verdict-uncertain { background: #f3f4f6; color: #374151; }
+
+.claim-body {
+  padding: 10px 14px 14px;
+  border-top: 1px solid #f3f4f6;
+  background: #fafafa;
+}
+.claim-explanation { font-size: 13px; color: #374151; line-height: 1.65; margin-bottom: 8px; }
+
+.claim-sources { margin-top: 4px; }
+.sources-label {
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.source-item {
+  font-size: 12px;
+  color: #6b7280;
+  margin: 3px 0;
+  padding-left: 10px;
+  border-left: 2px solid #e5e7eb;
+}
+
+/* ── animations ─────────────────────────────────────────────────────────── */
+@keyframes spin    { to { transform: rotate(360deg); } }
+@keyframes fadeIn  { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ── creator intent box ─────────────────────────────────────────────────── */
+.intent-box {
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  background: #f5f3ff;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.intent-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.intent-icon  { font-size: 16px; }
+.intent-title { font-size: 13px; font-weight: 700; color: #3730a3; }
+
+.intent-tag-row { display: flex; }
+.intent-tag {
+  font-size: 11px;
+  font-weight: 600;
+  background: #e0e7ff;
+  color: #3730a3;
+  border-radius: 20px;
+  padding: 3px 12px;
+  letter-spacing: 0.3px;
+}
+
+.intent-row { display: flex; flex-direction: column; gap: 3px; }
+.intent-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #6366f1;
+}
+.intent-text {
+  font-size: 13px;
+  color: #1e1b4b;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ── claim context block ────────────────────────────────────────────────── */
+.claim-context-block {
+  background: #f0fdf4;
+  border-left: 3px solid #86efac;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+.context-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #16a34a;
+  margin-bottom: 3px;
+}
+.context-text {
+  font-size: 13px;
+  color: #166534;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ── verbatim quote styles (replaces old intent/context blocks) ─────────── */
+.intent-box {
+  border: 1px solid #e0e7ff;
+  border-radius: 12px;
+  background: #f5f3ff;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.intent-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.intent-icon  { font-size: 15px; }
+.intent-title { font-size: 13px; font-weight: 700; color: #3730a3; flex: 1; }
+.intent-tag {
+  font-size: 11px;
+  font-weight: 600;
+  background: #e0e7ff;
+  color: #3730a3;
+  border-radius: 20px;
+  padding: 3px 12px;
+  letter-spacing: 0.3px;
+}
+
+/* opening quote — shown at top of results */
+.opening-quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid #818cf8;
+  background: #eef2ff;
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  font-style: italic;
+  color: #1e1b4b;
+  line-height: 1.65;
+}
+
+/* per-claim quote — inside each expanded claim card */
+.claim-quote {
+  margin: 0 0 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #818cf8;
+  background: #eef2ff;
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  font-style: italic;
+  color: #1e1b4b;
+  line-height: 1.55;
+}
+
+.intent-timestamp {
+  font-size: 10px;
+  font-weight: 700;
+  font-family: monospace;
+  background: #c7d2fe;
+  color: #3730a3;
+  border-radius: 4px;
+  padding: 2px 6px;
+  letter-spacing: 0.5px;
+}
+
+/* ── timestamped statements list ────────────────────────────────────────── */
+.statements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.statement-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+.statement-row:last-child { border-bottom: none; }
+
+.statement-ts {
+  font-size: 10px;
+  font-weight: 700;
+  font-family: monospace;
+  color: #818cf8;
+  min-width: 36px;
+  flex-shrink: 0;
+}
+
+.statement-text {
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.5;
+}
+
+/* ── argument arc block (inside intent box) ─────────────────────────────── */
+.argument-arc {
+  border-top: 1px solid #c7d2fe;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.argument-arc-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #6366f1;
+}
+.argument-arc-text {
+  font-size: 13px;
+  color: #1e1b4b;
+  line-height: 1.65;
+  margin: 0;
+}
+
+/* ── role in argument (inside claim card) ───────────────────────────────── */
+.claim-role {
+  font-size: 12px;
+  color: #6366f1;
+  font-style: italic;
+  margin: 0 0 8px 0;
+  padding: 4px 10px;
+  border-left: 2px solid #c7d2fe;
+  line-height: 1.5;
+}
+
+/* ── argument card (main container) ────────────────────────────────────── */
+.argument-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* narrative arc strip */
+.argument-narrative {
+  background: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.argument-narrative-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #64748b;
+}
+.argument-narrative-text {
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.65;
+  margin: 0;
+}
+
+/* main claim block */
+.main-claim-block {
+  padding: 16px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+}
+.main-claim-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #6366f1;
+}
+.main-claim-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* supporting points section */
+.supporting-points {
+  padding: 0;
+}
+.supporting-points-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid #f3f4f6;
+}
+.supporting-points-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #6b7280;
+}
+.verdict-counts.inline {
+  display: flex;
+  gap: 6px;
+}
+.verdict-counts.inline .count-badge {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+/* point card (bullet row) */
+.point-card {
+  border-bottom: 1px solid #f3f4f6;
+}
+.point-card:last-child {
+  border-bottom: none;
+}
+.point-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  cursor: pointer;
+  background: #fff;
+  transition: background 0.12s;
+}
+.point-header:hover { background: #f9fafb; }
+
+.point-bullet {
+  font-size: 16px;
+  color: #d1d5db;
+  flex-shrink: 0;
+}
+.point-text {
+  flex: 1;
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.4;
+}
+
+/* argument verdict footer */
+.argument-verdict-block {
+  padding: 14px 16px;
+  border-top: 1px solid #e5e7eb;
+}
+.verdict-bg-true      { background: #f0fdf4; }
+.verdict-bg-false     { background: #fef2f2; }
+.verdict-bg-mixed     { background: #fffbeb; }
+.verdict-bg-uncertain { background: #f9fafb; }
+
+.argument-verdict-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.argument-verdict-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #6b7280;
+  flex: 1;
+}
+.argument-verdict-exp {
+  font-size: 13px;
+  color: #374151;
+  line-height: 1.6;
+  margin: 0;
+}
