@@ -10,6 +10,8 @@ import LoadingCard from "./components/LoadingCard";
 import ResultsSummary from "./components/ResultsSummary";
 import ClaimCard from "./components/ClaimCard";
 import ImageCheck from "./components/ImageCheck";
+import ExtensionPanel from "./components/ExtensionPanel";
+import { IS_EXTENSION } from "./pageGrabber";
 import TikTokChecker from "./components/TikTokChecker";
 
 export default function App() {
@@ -151,6 +153,17 @@ export default function App() {
     return 0;
   });
 
+  if (IS_EXTENSION) {
+    return (
+      <div className="app">
+        <Header theme={theme} onToggleTheme={toggleTheme} />
+        <main className="main ext-main">
+          <ExtensionPanel />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <Header theme={theme} onToggleTheme={toggleTheme} />
@@ -179,60 +192,62 @@ export default function App() {
           </button>
         </div>
 
-        {mode === "text" && (
-          <>
-            <TranscriptInput
-              youtubeUrl={youtubeUrl}
-              setYoutubeUrl={setYoutubeUrl}
-              transcript={transcript}
-              setTranscript={handleTranscriptChange}
-              fetching={fetching}
-              loading={loading}
-              onFetchYoutube={fetchFromYoutube}
-              onAnalyze={analyze}
-            />
+        <div className="mode-panel">
+          {mode === "text" && (
+            <>
+              <TranscriptInput
+                youtubeUrl={youtubeUrl}
+                setYoutubeUrl={setYoutubeUrl}
+                transcript={transcript}
+                setTranscript={handleTranscriptChange}
+                fetching={fetching}
+                loading={loading}
+                onFetchYoutube={fetchFromYoutube}
+                onAnalyze={analyze}
+              />
 
-            {error && <div className="error-card">{error}</div>}
+              {error && <div className="error-card">{error}</div>}
 
-            {loading && <LoadingCard progress={progress} label={progLabel} />}
+              {loading && <LoadingCard progress={progress} label={progLabel} />}
 
-            {claims && counts && (
-              <>
-                <ResultsSummary
-                  counts={counts}
-                  activeFilter={filter}
-                  onFilter={setFilter}
-                />
+              {claims && counts && (
+                <>
+                  <ResultsSummary
+                    counts={counts}
+                    activeFilter={filter}
+                    onFilter={setFilter}
+                  />
 
-                {fromCache && (
-                  <div style={{
-                    display: "inline-flex", alignItems: "center", gap: 6,
-                    background: "rgba(37,244,238,0.08)",
-                    border: "1px solid rgba(37,244,238,0.2)",
-                    color: "#25f4ee", fontSize: 12, padding: "6px 14px",
-                    borderRadius: 20, marginBottom: 16
-                  }}>
-                    ⚡ Loaded from cache — no API call used
-                  </div>
-                )}
+                  {fromCache && (
+                    <div style={{
+                      display: "inline-flex", alignItems: "center", gap: 6,
+                      background: "rgba(37,244,238,0.08)",
+                      border: "1px solid rgba(37,244,238,0.2)",
+                      color: "#25f4ee", fontSize: 12, padding: "6px 14px",
+                      borderRadius: 20, marginBottom: 16
+                    }}>
+                      ⚡ Loaded from cache — no API call used
+                    </div>
+                  )}
 
-                <div className="claims-list">
-                  {sortedVisibleClaims.length === 0 ? (
-                    <div className="empty-filter">No claims match this filter.</div>
-                  ) : (
-                    sortedVisibleClaims.map((c, i) => (
+                  <div className="claims-list">
+                    {sortedVisibleClaims.length === 0 ? (
+                      <div className="empty-filter">No claims match this filter.</div>
+                    ) : (
+                      sortedVisibleClaims.map((c, i) => (
                       <ClaimCard key={i} claim={c} videoId={videoId} />
                     ))
-                  )}
-                </div>
-              </>
-            )}
-          </>
-        )}
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
 
-        {mode === "image" && <ImageCheck />}
+          {mode === "image" && <ImageCheck />}
 
         {mode === "tiktok" && <TikTokChecker />}
+        </div>
       </main>
     </div>
   );

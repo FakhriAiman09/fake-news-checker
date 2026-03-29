@@ -2,7 +2,7 @@ export default function Header({ theme, onToggleTheme }) {
   return (
     <header className="header">
       <div className="logo-mark">✓</div>
-      <span className="logo-text">Fact<span className="accent">Check</span></span>
+      <span className="logo-text">Sia<span className="accent">sat</span></span>
       <span className="pill">GPT-4o mini</span>
       <div className="status">
         <div className="status-dot" />

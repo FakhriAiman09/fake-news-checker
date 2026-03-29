@@ -12,6 +12,7 @@ export default function TranscriptInput({
 }) {
   return (
     <>
+      {/* YouTube URL row */}
       <div className="api-section">
         <div className="input-row">
           <input
@@ -31,6 +32,7 @@ export default function TranscriptInput({
         </div>
       </div>
 
+      {/* Transcript textarea */}
       <div className="transcript-box">
         <span className="field-label">Transcript</span>
         <textarea
