@@ -10,7 +10,7 @@ const STAGE = {
   ERROR:        "error",
 };
 
-const OPENAI_KEY = import.meta.env.VITE_OPENAI_KEY;
+const BASE_URL = import.meta.env.VITE_API_URL;
 
 const Icon = ({ d, size = 18, color = "currentColor", fill = "none" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -304,42 +304,25 @@ export default function TikTokChecker() {
     const fmt = (s) => "[" + s.start.toFixed(1) + "s] " + s.text;
     const script = statements.map((s, i) => (i + 1) + ". " + fmt(s)).join("\n");
 
-    const userMsg = "Read this TikTok video transcript as a complete narrative from start to finish.\n\n"
-      + "STEP 1: Read every line before doing anything else. Understand the full arc of what the creator is saying.\n"
-      + "STEP 2: Only after reading everything, identify their argument and fact-check the claims they use to support it.\n\n"
-      + "Each line is a Whisper segment (grammatically complete sentence) with its real timestamp.\n\n"
-      + script;
-
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const res = await fetch(`${BASE_URL}/tiktok-fact-check`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + OPENAI_KEY,
-      },
-      body: JSON.stringify({
-        model: "gpt-4.1",
-        max_tokens: 2000,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user",   content: userMsg },
-        ],
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ script }),
     });
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "GPT-4.1 API error " + res.status);
+      throw new Error(err?.error || "Fact-check API error " + res.status);
     }
 
     const data = await res.json();
     setProgressPct(100);
-    return JSON.parse(data.choices[0].message.content);
+    return data;
   };
 
   const handleAnalyze = async () => {
     if (!videoFile) return;
-    if (!OPENAI_KEY) { setError("OpenAI API key not configured. Add VITE_OPENAI_KEY to your .env file."); return; }
+    if (!BASE_URL) { setError("Backend URL not configured. Add VITE_API_URL to your .env file."); return; }
     setError(""); setProgressPct(0);
 
     try {

@@ -157,6 +157,20 @@ async function callFactCheckBackend(
   return { claims: data.claims, pageTrust: data.pageTrust ?? null };
 }
 
+export async function checkVideoForAI(videoFile) {
+  const formData = new FormData();
+  formData.append("file", videoFile);
+  const res = await fetch(`${BASE_URL}/video-ai-check`, {
+    method: "POST",
+    body: formData,
+  });
+  const data = await readJsonResponse(res);
+  if (!res.ok) {
+    throw new Error(data?.error || `Video-check API error ${res.status}`);
+  }
+  return data;
+}
+
 export async function checkImageForAI(base64Image, mimeType = "image/jpeg") {
   const res = await fetch(`${BASE_URL}/image-check`, {
     method: "POST",

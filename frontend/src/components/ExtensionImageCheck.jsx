@@ -1,6 +1,8 @@
 import { useState, useRef } from "react";
-import { checkImageForAI } from "../Api";
+import { checkImageForAI, checkVideoForAI } from "../Api";
 import { captureScreenshot, snipFromPage } from "../extensionCapture";
+import ClaimCard from "./ClaimCard";
+import TrustBadge from "./TrustBadge";
 
 const VERDICT_LABEL = {
   LIKELY_AI:   "Likely AI-Generated",
@@ -17,26 +19,25 @@ const VERDICT_STYLE = {
 };
 
 export default function ExtensionImageCheck() {
-  const [image,    setImage]    = useState(null); // { dataUrl, base64, mimeType }
+  const [media,    setMedia]    = useState(null); // { dataUrl, base64, mimeType, isVideo, file }
   const [loading,  setLoading]  = useState(false);
   const [picking,  setPicking]  = useState(false);
   const [result,   setResult]   = useState(null);
   const [error,    setError]    = useState("");
   const fileInputRef = useRef();
 
-  function setImageData(data) {
-    setImage(data);
+  function setMediaData(data) {
+    setMedia(data);
     setResult(null);
     setError("");
   }
 
-  // --- Screenshot ---
   async function handleScreenshot() {
     setError("");
     setLoading(true);
     try {
       const data = await captureScreenshot();
-      setImageData(data);
+      setMediaData({ ...data, isVideo: false, file: null });
     } catch (err) {
       setError("Screenshot failed: " + err.message);
     } finally {
@@ -44,13 +45,12 @@ export default function ExtensionImageCheck() {
     }
   }
 
-  // --- Snip area from page ---
   async function handlePickFromPage() {
     setError("");
     setPicking(true);
     try {
       const data = await snipFromPage();
-      if (data) setImageData(data);
+      if (data) setMediaData({ ...data, isVideo: false, file: null });
     } catch (err) {
       setError("Could not snip area: " + err.message);
     } finally {
@@ -58,25 +58,33 @@ export default function ExtensionImageCheck() {
     }
   }
 
-  // --- Upload from device ---
   function handleFileUpload(file) {
-    if (!file || !file.type.startsWith("image/")) return;
+    if (!file) return;
+    const isVideo = file.type.startsWith("video/");
+    const isImage = file.type.startsWith("image/");
+    if (!isImage && !isVideo) return;
+
+    if (isVideo) {
+      setMediaData({ dataUrl: URL.createObjectURL(file), base64: null, mimeType: file.type, isVideo: true, file });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => {
       const dataUrl = e.target.result;
-      setImageData({ dataUrl, base64: dataUrl.split(",")[1], mimeType: file.type });
+      setMediaData({ dataUrl, base64: dataUrl.split(",")[1], mimeType: file.type, isVideo: false, file: null });
     };
     reader.readAsDataURL(file);
   }
 
-  // --- Analyze ---
   async function analyze() {
-    if (!image) return;
+    if (!media) return;
     setLoading(true);
     setError("");
     setResult(null);
     try {
-      const res = await checkImageForAI(image.base64, image.mimeType);
+      const res = media.isVideo
+        ? await checkVideoForAI(media.file)
+        : await checkImageForAI(media.base64, media.mimeType);
       setResult(res);
     } catch (err) {
       setError(err.message);
@@ -140,21 +148,21 @@ export default function ExtensionImageCheck() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         className="hidden"
         onChange={(e) => handleFileUpload(e.target.files[0])}
       />
 
       {/* Preview */}
-      {image && (
+      {media && (
         <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900">
-          <img
-            src={image.dataUrl}
-            alt="Selected"
-            className="w-full max-h-52 object-contain"
-          />
+          {media.isVideo ? (
+            <video src={media.dataUrl} className="w-full max-h-52 object-contain" controls />
+          ) : (
+            <img src={media.dataUrl} alt="Selected" className="w-full max-h-52 object-contain" />
+          )}
           <button
-            onClick={() => { setImage(null); setResult(null); setError(""); }}
+            onClick={() => { setMedia(null); setResult(null); setError(""); }}
             className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-md bg-slate-900/80 text-slate-300 hover:bg-slate-800 text-xs transition-all duration-150 active:scale-90"
           >
             ✕
@@ -170,7 +178,7 @@ export default function ExtensionImageCheck() {
       )}
 
       {/* Analyze button */}
-      {image && !result && (
+      {media && !result && (
         <button
           onClick={analyze}
           disabled={loading}
@@ -179,7 +187,7 @@ export default function ExtensionImageCheck() {
           {loading ? (
             <span className="flex items-center justify-center gap-2">
               <div className="spinner !w-4 !h-4" />
-              Analyzing...
+              Analyzing with Sightengine...
             </span>
           ) : "Check for AI"}
         </button>
@@ -187,38 +195,58 @@ export default function ExtensionImageCheck() {
 
       {/* Result */}
       {result && style && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${style.tag}`}>
-              {VERDICT_LABEL[result.verdict] || result.verdict}
-            </span>
-            <div className="flex items-center gap-2 flex-1 min-w-[120px]">
-              <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full transition-all duration-500 ${style.bar}`} style={{ width: `${result.confidence}%` }} />
+        <div className="flex flex-col gap-3">
+
+          {/* AI verdict */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${style.tag}`}>
+                  {VERDICT_LABEL[result.verdict] || result.verdict}
+                </span>
+                <span className="text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">
+                  Sightengine
+                </span>
               </div>
-              <span className="text-xs font-semibold text-slate-400 w-8 text-right">{result.confidence}%</span>
+              <div className="flex items-center gap-2 flex-1 min-w-[100px]">
+                <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div className={`h-full rounded-full transition-all duration-500 ${style.bar}`} style={{ width: `${Math.round(result.aiScore * 100)}%` }} />
+                </div>
+                <span className="text-xs font-semibold text-slate-400 w-8 text-right">
+                  {Math.round(result.aiScore * 100)}%
+                </span>
+              </div>
             </div>
           </div>
 
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 rounded-lg px-3 py-2">
-            {result.explanation}
-          </p>
+          {/* Text detected */}
+          {result.hasText && result.extractedText && (
+            <div className="flex flex-col gap-2">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-1">Text in image</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 italic leading-relaxed">
+                  &ldquo;{result.extractedText}&rdquo;
+                </p>
+              </div>
 
-          {result.signals?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {result.signals.map((s, i) => (
-                <span key={i} className="px-2 py-0.5 rounded-lg text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
-                  {s}
-                </span>
-              ))}
+              {result.textTrustScore != null && (
+                <TrustBadge score={result.textTrustScore} compact />
+              )}
+
+              {result.textClaims?.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">Fact-check</p>
+                  {result.textClaims.map((c, i) => <ClaimCard key={i} claim={c} />)}
+                </div>
+              )}
             </div>
           )}
 
           <button
-            onClick={() => { setImage(null); setResult(null); }}
+            onClick={() => { setMedia(null); setResult(null); }}
             className="text-xs text-slate-400 hover:text-slate-300 transition-colors duration-150 text-left"
           >
-            Check another image
+            Check another file
           </button>
         </div>
       )}

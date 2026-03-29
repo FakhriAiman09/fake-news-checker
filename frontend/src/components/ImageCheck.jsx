@@ -1,5 +1,7 @@
 import { useState, useRef } from "react";
-import { checkImageForAI } from "../Api";
+import { checkImageForAI, checkVideoForAI } from "../Api";
+import ClaimCard from "./ClaimCard";
+import TrustBadge from "./TrustBadge";
 
 const VERDICT_LABEL = {
   LIKELY_AI:   "Likely AI-Generated",
@@ -9,14 +11,14 @@ const VERDICT_LABEL = {
 };
 
 const VERDICT_STYLE = {
-  LIKELY_AI:   { tag: "bg-rose-500/10 text-rose-400 border-rose-500/25",       bar: "bg-rose-500" },
-  POSSIBLY_AI: { tag: "bg-amber-400/10 text-amber-400 border-amber-400/25",    bar: "bg-amber-400" },
-  LIKELY_REAL: { tag: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", bar: "bg-emerald-400" },
-  UNCERTAIN:   { tag: "bg-slate-500/10 text-slate-400 border-slate-500/25",    bar: "bg-slate-500" },
+  LIKELY_AI:   { tag: "bg-rose-500/10 text-rose-400 border-rose-500/25",          bar: "bg-rose-500" },
+  POSSIBLY_AI: { tag: "bg-amber-400/10 text-amber-400 border-amber-400/25",        bar: "bg-amber-400" },
+  LIKELY_REAL: { tag: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",  bar: "bg-emerald-400" },
+  UNCERTAIN:   { tag: "bg-slate-500/10 text-slate-400 border-slate-500/25",        bar: "bg-slate-500" },
 };
 
 export default function ImageCheck() {
-  const [image,    setImage]    = useState(null);
+  const [media,    setMedia]    = useState(null); // { dataUrl, base64, mimeType, isVideo, file }
   const [dragging, setDragging] = useState(false);
   const [loading,  setLoading]  = useState(false);
   const [result,   setResult]   = useState(null);
@@ -24,11 +26,22 @@ export default function ImageCheck() {
   const inputRef = useRef();
 
   function handleFile(file) {
-    if (!file || !file.type.startsWith("image/")) return;
+    if (!file) return;
+    const isVideo = file.type.startsWith("video/");
+    const isImage = file.type.startsWith("image/");
+    if (!isImage && !isVideo) return;
+
+    if (isVideo) {
+      setMedia({ dataUrl: URL.createObjectURL(file), base64: null, mimeType: file.type, isVideo: true, file });
+      setResult(null);
+      setError("");
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (e) => {
       const dataUrl = e.target.result;
-      setImage({ dataUrl, base64: dataUrl.split(",")[1], mimeType: file.type });
+      setMedia({ dataUrl, base64: dataUrl.split(",")[1], mimeType: file.type, isVideo: false, file: null });
       setResult(null);
       setError("");
     };
@@ -42,12 +55,14 @@ export default function ImageCheck() {
   }
 
   async function analyze() {
-    if (!image) return;
+    if (!media) return;
     setLoading(true);
     setError("");
     setResult(null);
     try {
-      const res = await checkImageForAI(image.base64, image.mimeType);
+      const res = media.isVideo
+        ? await checkVideoForAI(media.file)
+        : await checkImageForAI(media.base64, media.mimeType);
       setResult(res);
     } catch (err) {
       setError(err.message);
@@ -57,7 +72,7 @@ export default function ImageCheck() {
   }
 
   function clear() {
-    setImage(null);
+    setMedia(null);
     setResult(null);
     setError("");
   }
@@ -72,7 +87,7 @@ export default function ImageCheck() {
         className={`relative border-2 border-dashed rounded-xl transition-all duration-200 ${
           dragging
             ? "border-violet-500 bg-violet-500/5"
-            : image
+            : media
             ? "border-slate-700 bg-slate-900/30 cursor-default"
             : "border-slate-200 dark:border-slate-700 hover:border-violet-500/60 hover:bg-violet-500/5 bg-slate-50 dark:bg-slate-900/30 cursor-pointer"
         }`}
@@ -80,13 +95,17 @@ export default function ImageCheck() {
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
       >
-        {image ? (
+        {media ? (
           <div className="relative">
-            <img src={image.dataUrl} className="w-full max-h-72 object-contain rounded-xl" alt="Uploaded" />
+            {media.isVideo ? (
+              <video src={media.dataUrl} className="w-full max-h-72 rounded-xl" controls />
+            ) : (
+              <img src={media.dataUrl} className="w-full max-h-72 object-contain rounded-xl" alt="Uploaded" />
+            )}
             <button
               className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-lg bg-slate-900/80 text-slate-300 hover:bg-slate-800 text-xs transition-all duration-150 active:scale-90"
               onClick={clear}
-              title="Remove image"
+              title="Remove"
             >
               ✕
             </button>
@@ -102,9 +121,9 @@ export default function ImageCheck() {
               <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
             </svg>
             <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
-              {dragging ? "Drop it here" : "Drag & drop an image"}
+              {dragging ? "Drop it here" : "Drag & drop an image or video"}
             </span>
-            <span className="text-xs text-slate-400 dark:text-slate-600">PNG · JPG · WEBP</span>
+            <span className="text-xs text-slate-400 dark:text-slate-600">PNG · JPG · WEBP · MP4 · MOV</span>
             <button
               className="mt-1 px-4 py-2 rounded-lg text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
               onClick={(e) => { e.stopPropagation(); inputRef.current.click(); }}
@@ -118,7 +137,7 @@ export default function ImageCheck() {
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         className="hidden"
         onChange={(e) => handleFile(e.target.files[0])}
       />
@@ -128,16 +147,16 @@ export default function ImageCheck() {
         <button
           className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-900/20 active:scale-95 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
           onClick={analyze}
-          disabled={!image || loading}
+          disabled={!media || loading}
         >
           {loading ? "Analyzing..." : "Check for AI"}
         </button>
-        {image && (
+        {media && (
           <button
             className="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
             onClick={() => inputRef.current.click()}
           >
-            Change image
+            Change file
           </button>
         )}
       </div>
@@ -154,7 +173,9 @@ export default function ImageCheck() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
           <div className="flex items-center gap-3 mb-3">
             <div className="spinner" />
-            <span className="text-sm text-slate-600 dark:text-slate-300">Analyzing image with GPT-4.1...</span>
+            <span className="text-sm text-slate-600 dark:text-slate-300">
+              Analyzing with Sightengine{!media?.isVideo ? " + extracting text..." : "..."}
+            </span>
           </div>
           <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
             <div className="h-full bg-gradient-to-r from-violet-600 to-violet-400 rounded-full w-[65%]" />
@@ -164,13 +185,32 @@ export default function ImageCheck() {
 
       {/* Result */}
       {result && style && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${style.tag}`}>
-              {VERDICT_LABEL[result.verdict] || result.verdict}
-            </span>
-            <div className="flex items-center gap-2.5 flex-1 min-w-[160px]">
-              <span className="text-xs text-slate-400 dark:text-slate-500 flex-shrink-0">Confidence</span>
+        <div className="flex flex-col gap-4">
+
+          {/* AI detection card */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${style.tag}`}>
+                  {VERDICT_LABEL[result.verdict] || result.verdict}
+                </span>
+                <span className="text-[11px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+                  Sightengine
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5 flex-1 min-w-[160px]">
+                <span className="text-xs text-slate-400 dark:text-slate-500 flex-shrink-0">AI Score</span>
+                <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div className={`h-full rounded-full transition-all duration-500 ${style.bar}`} style={{ width: `${Math.round(result.aiScore * 100)}%` }} />
+                </div>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 w-9 text-right">
+                  {Math.round(result.aiScore * 100)}%
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs text-slate-400 dark:text-slate-500 w-20 flex-shrink-0">Confidence</span>
               <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div className={`h-full rounded-full transition-all duration-500 ${style.bar}`} style={{ width: `${result.confidence}%` }} />
               </div>
@@ -178,17 +218,38 @@ export default function ImageCheck() {
             </div>
           </div>
 
-          <div className="bg-slate-50 dark:bg-slate-800/60 rounded-lg px-3.5 py-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            {result.explanation}
-          </div>
+          {/* Text fact-check section */}
+          {result.hasText && result.extractedText && (
+            <div className="flex flex-col gap-3">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+                <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Text detected in image</p>
+                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic">
+                  &ldquo;{result.extractedText}&rdquo;
+                </p>
+              </div>
 
-          {result.signals?.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {result.signals.map((s, i) => (
-                <span key={i} className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                  {s}
-                </span>
-              ))}
+              {result.textTrustScore != null && (
+                <TrustBadge score={result.textTrustScore} />
+              )}
+
+              {result.textClaims?.length > 0 && (
+                <div className="flex flex-col gap-3">
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Fact-check results</p>
+                  {result.textClaims.map((c, i) => <ClaimCard key={i} claim={c} />)}
+                </div>
+              )}
+
+              {result.hasText && !result.textClaims?.length && (
+                <div className="text-xs text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-xl p-3 text-center">
+                  No verifiable factual claims found in the image text.
+                </div>
+              )}
+            </div>
+          )}
+
+          {result.hasText === false && (
+            <div className="text-xs text-slate-400 bg-slate-100 dark:bg-slate-800 rounded-xl p-3 text-center">
+              No text detected in this image.
             </div>
           )}
         </div>
