@@ -58,9 +58,19 @@ def transcript():
             return jsonify({"error": "No captions available for this video."}), 404
 
         fetched = selected.fetch()
-        text = " ".join(snippet.text for snippet in fetched)
+        snippets = [
+            {
+                "index": index,
+                "text": snippet.text,
+                "start": snippet.start,
+                "duration": snippet.duration,
+            }
+            for index, snippet in enumerate(fetched)
+        ]
+        text = " ".join(snippet["text"] for snippet in snippets)
         return jsonify({
             "transcript": text,
+            "snippets": snippets,
             "videoId": video_id,
             "sourceLanguage": selected.language_code,
             "sourceLanguageName": selected.language,
@@ -94,16 +104,21 @@ def save_results():
     body = request.get_json()
     video_id = body.get("videoId")
     claims   = body.get("claims")
+    schema_version = body.get("schemaVersion")
 
-    if not video_id or not claims:
+    if not video_id or claims is None:
         return jsonify({"error": "Missing videoId or claims."}), 400
 
     # Save to Firestore under the video ID
-    db.collection("fact_checks").document(video_id).set({
+    payload = {
         "videoId": video_id,
         "claims":  claims,
         "cachedAt": firestore.SERVER_TIMESTAMP,
-    })
+    }
+    if schema_version is not None:
+        payload["schemaVersion"] = schema_version
+
+    db.collection("fact_checks").document(video_id).set(payload)
 
     print(f"Saved results for {video_id}")
     return jsonify({"saved": True})

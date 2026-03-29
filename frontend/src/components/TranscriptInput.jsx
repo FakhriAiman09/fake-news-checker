@@ -39,7 +39,10 @@ export default function TranscriptInput({
           placeholder="Paste the YouTube transcript here — what did the video claim?"
         />
         <div className="textarea-footer">
-          <span className="char-count">{transcript.length} characters</span>
+          <span className="char-count">
+            {transcript.length} characters
+            {youtubeUrl.trim() ? "" : " • pasted transcripts will not include YouTube timestamps"}
+          </span>
           <button className="demo-link" onClick={() => setTranscript(DEMO)}>
             ↗ load example
           </button>
