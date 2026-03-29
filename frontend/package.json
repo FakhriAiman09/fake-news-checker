@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.11.6",
     "cors": "^2.8.6",
     "express": "^4.22.1",
     "react": "^18.2.0",

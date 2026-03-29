@@ -1,6 +1,5 @@
 import { useState, useRef } from "react";
 import { createFFmpeg, fetchFile } from "@ffmpeg/ffmpeg";
-import "./App.css";
 
 const STAGE = {
   IDLE:         "idle",
@@ -11,7 +10,6 @@ const STAGE = {
   ERROR:        "error",
 };
 
-// ── icons ────────────────────────────────────────────────────────────────────
 const Icon = ({ d, size = 18, color = "currentColor", fill = "none" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d={d} />
@@ -31,7 +29,6 @@ const verdictMeta = {
   uncertain: { label: "Unverified", icon: <GrayIcon /> },
 };
 
-// ── GPT-4o system prompt ─────────────────────────────────────────────────────
 const SYSTEM_PROMPT = [
   "You are an expert fact-checker and media analyst.",
   "",
@@ -84,24 +81,24 @@ const SYSTEM_PROMPT = [
   "- argument_verdict judges the whole argument, not just individual points.",
 ].join("\n");
 
-// ── step progress bar ────────────────────────────────────────────────────────
 const STEPS = ["Upload video", "Extract audio", "Whisper STT", "GPT-4o check"];
+
 function Steps({ active }) {
   return (
-    <div className="steps">
+    <div className="tt-steps">
       {STEPS.map((s, i) => {
         const done    = i < active;
         const current = i === active;
         return (
-          <div key={i} className="step-wrapper">
-            <div className="step-col">
-              <div className={"step-circle" + (done ? " done" : current ? " current" : "")}>
+          <div key={i} className="tt-step-wrapper">
+            <div className="tt-step-col">
+              <div className={"tt-step-circle" + (done ? " done" : current ? " current" : "")}>
                 {done ? "✓" : i + 1}
               </div>
-              <span className={"step-label" + (current ? " active" : "")}>{s}</span>
+              <span className={"tt-step-label" + (current ? " active" : "")}>{s}</span>
             </div>
             {i < STEPS.length - 1 && (
-              <div className={"step-line" + (i < active ? " done" : "")} />
+              <div className={"tt-step-line" + (i < active ? " done" : "")} />
             )}
           </div>
         );
@@ -110,33 +107,29 @@ function Steps({ active }) {
   );
 }
 
-
-// ── point card ───────────────────────────────────────────────────────────────
-function PointCard({ point, index }) {
+function PointCard({ point }) {
   const [open, setOpen] = useState(false);
   const v = verdictMeta[point.verdict] || verdictMeta.uncertain;
   return (
-    <div className="point-card">
-      <div className="point-header" onClick={() => setOpen(!open)}>
-        <span className="point-bullet">•</span>
+    <div className="tt-point-card">
+      <div className="tt-point-header" onClick={() => setOpen(!open)}>
+        <span className="tt-point-bullet">•</span>
         {v.icon}
-        <span className="point-text">{point.point}</span>
-        <span className={"verdict-badge verdict-" + (point.verdict || "uncertain")}>{v.label}</span>
-        <span className="claim-chevron">{open ? "▲" : "▼"}</span>
+        <span className="tt-point-text">{point.point}</span>
+        <span className={"tt-verdict-badge verdict-" + (point.verdict || "uncertain")}>{v.label}</span>
+        <span className="tt-chevron">{open ? "▲" : "▼"}</span>
       </div>
       {open && (
-        <div className="claim-body">
+        <div className="tt-point-body">
           {point.quote && (
-            <blockquote className="claim-quote">
-              &ldquo;{point.quote}&rdquo;
-            </blockquote>
+            <blockquote className="tt-quote">&ldquo;{point.quote}&rdquo;</blockquote>
           )}
-          <p className="claim-explanation">{point.explanation}</p>
+          <p className="tt-explanation">{point.explanation}</p>
           {point.sources?.length > 0 && (
-            <div className="claim-sources">
-              <p className="sources-label">Sources</p>
+            <div className="tt-sources">
+              <p className="tt-sources-label">Sources</p>
               {point.sources.map((s, i) => (
-                <p key={i} className="source-item">{s}</p>
+                <p key={i} className="tt-source-item">{s}</p>
               ))}
             </div>
           )}
@@ -146,13 +139,11 @@ function PointCard({ point, index }) {
   );
 }
 
-// ── spinner ──────────────────────────────────────────────────────────────────
 function Spinner() {
   return <div className="spinner" />;
 }
 
-// ── main ─────────────────────────────────────────────────────────────────────
-export default function App() {
+export default function TikTokChecker() {
   const [openaiKey,        setOpenaiKey]        = useState("");
   const [keyVisible,       setKeyVisible]       = useState(false);
   const [stage,            setStage]            = useState(STAGE.IDLE);
@@ -193,12 +184,10 @@ export default function App() {
     setSupportingPoints([]); setMainClaim(""); setOverallArgument("");
     setArgVerdict(""); setArgVerdictExp("");
     setTranscript(""); setStatements([]);
-    setOpeningQuote(""); setFraming(""); setOverallArgument("");
-    setMainClaim(""); setSupportingPoints([]); setArgVerdict(""); setArgVerdictExp("");
+    setOpeningQuote(""); setFraming("");
     setError("");
   };
 
-  // ── STEP 1: extract audio via ffmpeg.wasm ───────────────────────────────
   const extractAudio = async (file) => {
     setStage(STAGE.EXTRACTING);
     setProgress("Loading ffmpeg.wasm...");
@@ -234,14 +223,6 @@ export default function App() {
     return audioBlob;
   };
 
-  // ── STEP 2: Whisper transcription using segment + word granularity ───────
-  //
-  // Both granularities in one call:
-  //   segment — Whisper's own grammar-aware sentence boundaries
-  //   word    — individual word timestamps (for wpm display)
-  //
-  // Segments already handle fast/slow talkers correctly.
-  // No manual pause grouper or MAX_WORDS hack needed.
   const transcribeWithWhisper = async (audioBlob) => {
     setStage(STAGE.TRANSCRIBING);
     setProgress("Sending audio to Whisper...");
@@ -268,32 +249,27 @@ export default function App() {
     const data = await res.json();
     setProgressPct(80);
 
-    // Whisper segments = grammatically complete sentences with timestamps.
-    // Works for fast AND slow talkers — no heuristics needed.
-    const statements = (data.segments || []).map(s => ({
+    const segs = (data.segments || []).map(s => ({
       start: s.start,
       end:   s.end,
       text:  s.text.trim(),
     }));
 
-    // Words for wpm calculation only
     const words = data.words || [];
     const totalDuration = words.length > 1
       ? words[words.length - 1].end - words[0].start
       : 1;
     const wpm = Math.round((words.length / totalDuration) * 60);
 
-    const fullText = statements.map(s => s.text).join(" ");
-    return { fullText, statements, wpm };
+    const fullText = segs.map(s => s.text).join(" ");
+    return { fullText, statements: segs, wpm };
   };
 
-  // ── STEP 3: GPT-4o — fact-check using timestamped statements ─────────────
-  const factCheck = async ({ fullText, statements }) => {
+  const runFactCheck = async ({ fullText, statements }) => {
     setStage(STAGE.CHECKING);
     setProgress("GPT-4o is reading the full video narrative...");
     setProgressPct(85);
 
-    // Format statements as a numbered timestamped script for GPT-4o
     const fmt = (s) => "[" + s.start.toFixed(1) + "s] " + s.text;
     const script = statements.map((s, i) => (i + 1) + ". " + fmt(s)).join("\n");
 
@@ -330,19 +306,18 @@ export default function App() {
     return JSON.parse(data.choices[0].message.content);
   };
 
-  // ── orchestrate ─────────────────────────────────────────────────────────
   const handleAnalyze = async () => {
     if (!videoFile) return;
     if (!openaiKey.trim()) { setError("Please enter your OpenAI API key."); return; }
     setError(""); setProgressPct(0);
 
     try {
-      const audioBlob             = await extractAudio(videoFile);
-      const { fullText, statements, wpm } = await transcribeWithWhisper(audioBlob);
+      const audioBlob = await extractAudio(videoFile);
+      const { fullText, statements: segs, wpm } = await transcribeWithWhisper(audioBlob);
       setSpeechInfo({ wpm });
       setTranscript(fullText);
-      setStatements(statements);
-      const result                 = await factCheck({ fullText, statements });
+      setStatements(segs);
+      const result = await runFactCheck({ fullText, statements: segs });
       setOpeningQuote(result.opening_quote || "");
       setFraming(result.framing || "");
       setOverallArgument(result.overall_argument || "");
@@ -359,10 +334,11 @@ export default function App() {
   };
 
   const reset = () => {
-    setStage(STAGE.IDLE); setClaims([]); setSummary(""); setTranscript("");
+    setStage(STAGE.IDLE);
     setOpeningQuote(""); setFraming(""); setOverallArgument("");
     setMainClaim(""); setSupportingPoints([]); setArgVerdict(""); setArgVerdictExp("");
-    setVideoFile(null); setVideoUrl(null); setError(""); setProgress(""); setProgressPct(0); setStatements([]); setSpeechInfo({ wpm: 0 });
+    setVideoFile(null); setVideoUrl(null); setError(""); setProgress(""); setProgressPct(0);
+    setStatements([]); setSpeechInfo({ wpm: 0 }); setTranscript("");
   };
 
   const counts = {
@@ -375,45 +351,33 @@ export default function App() {
   const busy = [STAGE.EXTRACTING, STAGE.TRANSCRIBING, STAGE.CHECKING].includes(stage);
 
   return (
-    <div className="app">
-
-      {/* Header */}
-      <div className="header">
-        <div className="header-row">
-          <span className="header-badge">TIKTOK</span>
-          <span className="header-title">Fact Checker</span>
-          <span className="header-tag">Whisper + GPT-4o</span>
-        </div>
-        <p className="header-sub">
-          Download a TikTok locally → upload here → ffmpeg extracts audio → Whisper transcribes → GPT-4o understands the creator's intent and fact-checks every claim.
-        </p>
-      </div>
+    <div className="tt-checker">
 
       <Steps active={stageIndex} />
 
       {/* API key */}
-      <div className="field">
-        <label className="field-label">
+      <div className="tt-field">
+        <label className="tt-field-label">
           <KeyIcon /> OpenAI API Key
         </label>
-        <div className="key-row">
+        <div className="tt-key-row">
           <input
             type={keyVisible ? "text" : "password"}
             value={openaiKey}
             onChange={e => setOpenaiKey(e.target.value)}
             placeholder="sk-..."
-            className="key-input"
+            className="api-input"
           />
-          <button className="btn-ghost" onClick={() => setKeyVisible(!keyVisible)}>
+          <button className="btn-secondary" onClick={() => setKeyVisible(!keyVisible)}>
             {keyVisible ? "Hide" : "Show"}
           </button>
         </div>
-        <p className="field-hint">Used only in your browser. Never stored or sent anywhere else.</p>
+        <p className="tt-field-hint">Used only in your browser. Never stored or sent anywhere else.</p>
       </div>
 
       {/* Upload */}
       <div
-        className={"upload-zone" + (videoFile ? " has-file" : "")}
+        className={"tt-upload-zone" + (videoFile ? " has-file" : "")}
         onDrop={e => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); }}
         onDragOver={e => e.preventDefault()}
         onClick={() => !videoFile && fileInputRef.current?.click()}
@@ -421,28 +385,30 @@ export default function App() {
         <input ref={fileInputRef} type="file" accept="video/*" style={{ display: "none" }}
           onChange={e => handleFile(e.target.files[0])} />
         {videoFile ? (
-          <div className="file-info">
-            <span className="file-icon">🎬</span>
+          <div className="tt-file-info">
+            <span className="tt-file-icon">🎬</span>
             <div>
-              <div className="file-name">{videoFile.name}</div>
-              <div className="file-size">{(videoFile.size / 1024 / 1024).toFixed(1)} MB</div>
+              <div className="tt-file-name">{videoFile.name}</div>
+              <div className="tt-file-size">{(videoFile.size / 1024 / 1024).toFixed(1)} MB</div>
             </div>
-            <button className="btn-ghost small" onClick={e => { e.stopPropagation(); reset(); setTimeout(() => fileInputRef.current?.click(), 0); }}>Change</button>
+            <button className="btn-secondary" style={{ fontSize: 11 }}
+              onClick={e => { e.stopPropagation(); reset(); setTimeout(() => fileInputRef.current?.click(), 0); }}>
+              Change
+            </button>
           </div>
         ) : (
           <>
-            <div className="upload-icon"><UploadIcon /></div>
-            <div className="upload-text">Drop TikTok video here or click to upload</div>
-            <div className="upload-hint">MP4, MOV, WEBM · audio extracted in-browser via ffmpeg.wasm</div>
+            <div className="tt-upload-icon"><UploadIcon /></div>
+            <div className="tt-upload-text">Drop TikTok video here or click to upload</div>
+            <div className="tt-upload-hint">MP4, MOV, WEBM · audio extracted in-browser via ffmpeg.wasm</div>
           </>
         )}
       </div>
 
       {videoUrl && (
-        <video src={videoUrl} controls className="video-preview" />
+        <video src={videoUrl} controls className="tt-video-preview" />
       )}
 
-      {/* Analyze */}
       {videoFile && !busy && stage !== STAGE.DONE && (
         <button className="btn-primary" onClick={handleAnalyze}>
           🚀 Extract Audio &amp; Fact-Check
@@ -451,108 +417,97 @@ export default function App() {
 
       {/* Progress */}
       {busy && (
-        <div className="progress-box">
-          <div className="progress-row">
+        <div className="loading-card">
+          <div className="loading-row">
             <Spinner />
-            <span className="progress-text">{progress}</span>
-            <span className="progress-pct">{progressPct}%</span>
+            <span className="loading-label">{progress}</span>
+            <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{progressPct}%</span>
           </div>
           <div className="progress-track">
             <div className="progress-fill" style={{ width: progressPct + "%" }} />
-          </div>
-          <div className="progress-labels">
-            {["ffmpeg extract", "Whisper API", "GPT-4o"].map((s, i) => (
-              <span key={i} className={progressPct > [0, 60, 80][i] ? "active" : ""}>{s}</span>
-            ))}
           </div>
         </div>
       )}
 
       {/* Error */}
-      {error && <div className="error-box">⚠️ {error}</div>}
+      {error && <div className="error-card">⚠️ {error}</div>}
 
       {/* Results */}
       {stage === STAGE.DONE && (
-        <div className="results">
+        <div className="tt-results">
 
-          {/* Transcript collapsible */}
-          <details className="transcript-details">
-            <summary>📄 Transcript &nbsp;·&nbsp; {statements.length} segments &nbsp;·&nbsp; {speechInfo.wpm} wpm</summary>
-            <div className="statements-list">
+          <details className="tt-transcript-details">
+            <summary>📄 Transcript · {statements.length} segments · {speechInfo.wpm} wpm</summary>
+            <div className="tt-statements-list">
               {statements.map((s, i) => (
-                <div key={i} className="statement-row">
-                  <span className="statement-ts">{s.start.toFixed(1)}s</span>
-                  <span className="statement-text">{s.text}</span>
+                <div key={i} className="tt-statement-row">
+                  <span className="tt-statement-ts">{s.start.toFixed(1)}s</span>
+                  <span className="tt-statement-text">{s.text}</span>
                 </div>
               ))}
             </div>
           </details>
 
-          {/* Opening quote + framing */}
           {(openingQuote || framing) && (
-            <div className="intent-box">
-              <div className="intent-header">
-                <span className="intent-icon">💬</span>
-                <span className="intent-title">Creator opens with</span>
-                <span className="intent-timestamp">0:00</span>
-                {framing && <span className="intent-tag">{framing}</span>}
+            <div className="tt-intent-box">
+              <div className="tt-intent-header">
+                <span>💬</span>
+                <span className="tt-intent-title">Creator opens with</span>
+                {framing && <span className="tt-intent-tag">{framing}</span>}
               </div>
               {openingQuote && (
-                <blockquote className="opening-quote">&ldquo;{openingQuote}&rdquo;</blockquote>
+                <blockquote className="tt-opening-quote">&ldquo;{openingQuote}&rdquo;</blockquote>
               )}
             </div>
           )}
 
-          {/* Main argument card */}
-          <div className="argument-card">
+          <div className="tt-argument-card">
 
-            {/* Narrative arc */}
             {overallArgument && (
-              <div className="argument-narrative">
-                <span className="argument-narrative-label">🎬 Full narrative</span>
-                <p className="argument-narrative-text">{overallArgument}</p>
+              <div className="tt-narrative">
+                <span className="tt-narrative-label">🎬 Full narrative</span>
+                <p className="tt-narrative-text">{overallArgument}</p>
               </div>
             )}
 
-            {/* Main claim thesis */}
             {mainClaim && (
-              <div className="main-claim-block">
-                <span className="main-claim-label">Main claim</span>
-                <p className="main-claim-text">{mainClaim}</p>
+              <div className="tt-main-claim">
+                <span className="tt-main-claim-label">Main claim</span>
+                <p className="tt-main-claim-text">{mainClaim}</p>
               </div>
             )}
 
-            {/* Supporting points bullet list */}
             {supportingPoints.length > 0 && (
-              <div className="supporting-points">
-                <div className="supporting-points-header">
-                  <span className="supporting-points-label">Supporting points</span>
-                  <div className="verdict-counts inline">
-                    {counts.true      > 0 && <span className="count-badge true">✓ {counts.true}</span>}
-                    {counts.false     > 0 && <span className="count-badge false">✗ {counts.false}</span>}
-                    {counts.mixed     > 0 && <span className="count-badge mixed">~ {counts.mixed}</span>}
-                    {counts.uncertain > 0 && <span className="count-badge uncertain">? {counts.uncertain}</span>}
+              <div className="tt-supporting">
+                <div className="tt-supporting-header">
+                  <span className="tt-supporting-label">Supporting points</span>
+                  <div className="tt-count-row">
+                    {counts.true      > 0 && <span className="tt-count true">✓ {counts.true}</span>}
+                    {counts.false     > 0 && <span className="tt-count false">✗ {counts.false}</span>}
+                    {counts.mixed     > 0 && <span className="tt-count mixed">~ {counts.mixed}</span>}
+                    {counts.uncertain > 0 && <span className="tt-count uncertain">? {counts.uncertain}</span>}
                   </div>
                 </div>
-                {supportingPoints.map((p, i) => <PointCard key={i} point={p} index={i} />)}
+                {supportingPoints.map((p, i) => <PointCard key={i} point={p} />)}
               </div>
             )}
 
-            {/* Overall argument verdict */}
             {argVerdict && (
-              <div className={"argument-verdict-block verdict-bg-" + argVerdict}>
-                <div className="argument-verdict-header">
-                  <span className="argument-verdict-icon">{argV.icon}</span>
-                  <span className="argument-verdict-label">Overall argument verdict</span>
-                  <span className={"verdict-badge verdict-" + argVerdict}>{argV.label}</span>
+              <div className={"tt-verdict-block verdict-bg-" + argVerdict}>
+                <div className="tt-verdict-header">
+                  <span>{argV.icon}</span>
+                  <span className="tt-verdict-label">Overall argument verdict</span>
+                  <span className={"tt-verdict-badge verdict-" + argVerdict}>{argV.label}</span>
                 </div>
-                {argVerdictExp && <p className="argument-verdict-exp">{argVerdictExp}</p>}
+                {argVerdictExp && <p className="tt-verdict-exp">{argVerdictExp}</p>}
               </div>
             )}
 
           </div>
 
-          <button className="btn-ghost full" onClick={reset}>↩ Check another video</button>
+          <button className="btn-secondary" style={{ width: "100%", padding: 12, marginTop: 6 }} onClick={reset}>
+            ↩ Check another video
+          </button>
         </div>
       )}
     </div>
