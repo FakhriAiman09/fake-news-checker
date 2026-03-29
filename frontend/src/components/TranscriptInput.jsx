@@ -37,7 +37,7 @@ export default function TranscriptInput({
         <textarea
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
-          placeholder="Paste the TikTok transcript here — what did the video claim?"
+          placeholder="Paste the YouTube transcript here — what did the video claim?"
         />
         <div className="textarea-footer">
           <span className="char-count">{transcript.length} characters</span>

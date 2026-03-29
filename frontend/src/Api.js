@@ -1,4 +1,5 @@
-const API_KEY = import.meta.env.VITE_OPENAI_KEY;
+const API_KEY  = import.meta.env.VITE_OPENAI_KEY;
+const BASE_URL = import.meta.env.VITE_API_URL;
 
 const SYSTEM_PROMPT = `You are a professional fact-checker. Given a social media video transcript:
 1. Extract every specific, checkable factual claim (skip opinions and feelings)
@@ -17,7 +18,7 @@ Each object must have:
 
 async function getCached(videoId) {
   console.log("[cache] Checking Firestore for videoId:", videoId);
-  const res = await fetch(`http://localhost:3001/results?videoId=${videoId}`);
+  const res = await fetch(`${BASE_URL}/results?videoId=${videoId}`);
   const data = await res.json();
   console.log("[cache] Response:", data);
   if (data.cached) return data.data.claims;
@@ -26,7 +27,7 @@ async function getCached(videoId) {
 
 async function saveResults(videoId, claims) {
   console.log("[save] Saving to Firestore — videoId:", videoId, "claims:", claims);
-  const res = await fetch("http://localhost:3001/results", {
+  const res = await fetch(`${BASE_URL}/results`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ videoId, claims }),

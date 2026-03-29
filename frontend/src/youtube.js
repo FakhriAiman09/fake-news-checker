@@ -9,6 +9,8 @@ export function getVideoId(url) {
   }
 }
 
+const BASE_URL = import.meta.env.VITE_API_URL;
+
 export async function getTranscript(videoUrl) {
   if (!getVideoId(videoUrl)) {
     throw new Error("Invalid YouTube URL. Paste a link like youtube.com/watch?v=...");
@@ -16,7 +18,7 @@ export async function getTranscript(videoUrl) {
 
   let res;
   try {
-    res = await fetch(`http://localhost:3001/transcript?url=${encodeURIComponent(videoUrl)}`);
+    res = await fetch(`${BASE_URL}/transcript?url=${encodeURIComponent(videoUrl)}`);
   } catch {
     throw new Error(
       "Cannot reach the backend. Make sure the Python server is running: cd backend && python server.py"

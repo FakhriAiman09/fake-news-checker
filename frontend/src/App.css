@@ -290,14 +290,14 @@ textarea {
   border: none;
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 300;
   line-height: 1.8;
   resize: none;
   min-height: 130px;
   outline: none;
 }
-textarea::placeholder { color: rgba(var(--text-raw), 0.18); }
+textarea::placeholder { color: rgba(var(--text-raw), 0.30); }
 
 .textarea-footer {
   display: flex;
@@ -308,10 +308,10 @@ textarea::placeholder { color: rgba(var(--text-raw), 0.18); }
   margin-top: 10px;
 }
 
-.char-count { font-size: 12px; color: rgba(var(--text-raw), 0.22); }
+.char-count { font-size: 13px; color: rgba(var(--text-raw), 0.32); }
 
 .demo-link {
-  font-size: 12px;
+  font-size: 13px;
   color: rgba(37,244,238,0.6);
   background: none;
   border: none;
@@ -321,6 +321,12 @@ textarea::placeholder { color: rgba(var(--text-raw), 0.18); }
   padding: 0;
 }
 .demo-link:hover { color: var(--cyan); }
+
+/* Light-mode visibility fixes for transcript helpers */
+[data-theme="light"] textarea::placeholder { color: rgba(0,0,0,0.45); }
+[data-theme="light"] .char-count           { color: rgba(0,0,0,0.55); }
+[data-theme="light"] .demo-link            { color: #0e9f8e; }
+[data-theme="light"] .demo-link:hover      { color: #0b7a6d; }
 
 /* ── Buttons ─────────────────────────────────────────── */
 .btn-row { display: flex; gap: 10px; margin-bottom: 28px; }
