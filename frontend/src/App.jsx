@@ -18,7 +18,7 @@ const TikTokChecker = lazy(() => import("./components/TikTokChecker"));
 const TABS = [
   { id: "text",   label: "Youtube URL" },
   { id: "image",  label: "Image" },
-  { id: "tiktok", label: "TikTok Video" },
+  { id: "tiktok", label: "Video" },
 ];
 
 export default function App() {
@@ -205,7 +205,7 @@ export default function App() {
                         No claims match this filter.
                       </p>
                     ) : (
-                      visibleClaims.map((c, i) => <ClaimCard key={i} claim={c} />)
+                      visibleClaims.map((c, i) => <ClaimCard key={i} claim={c} videoId={videoId} />)
                     )}
                   </div>
                 </>
