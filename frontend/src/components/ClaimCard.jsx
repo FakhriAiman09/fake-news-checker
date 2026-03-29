@@ -1,14 +1,15 @@
-const VERDICT_COLOR = {
-  TRUE:         "#00e5a0",
-  FALSE:        "#ff5555",
-  MISLEADING:   "#ffd60a",
-  UNVERIFIABLE: "#888898",
+// CSS variable refs — light mode overrides in App.css handle darkening
+const VERDICT_CSS_COLOR = {
+  TRUE:         "var(--green)",
+  FALSE:        "var(--v-false)",
+  MISLEADING:   "var(--yellow)",
+  UNVERIFIABLE: "var(--gray)",
 };
 
 export default function ClaimCard({ claim }) {
   const verdict    = (claim.verdict || "UNVERIFIABLE").toUpperCase();
   const confidence = claim.confidence ?? 70;
-  const color      = VERDICT_COLOR[verdict] || "#888898";
+  const color      = VERDICT_CSS_COLOR[verdict] || "var(--gray)";
 
   return (
     <div className="claim-card">

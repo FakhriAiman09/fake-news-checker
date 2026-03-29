@@ -14,11 +14,12 @@
   --accent:    #8b5cf6;
   --accent-dk: #7c3aed;
 
-  /* Status — never change */
+  /* Status colors */
   --green:     #00e5a0;
   --yellow:    #ffd60a;
   --cyan:      #25f4ee;
   --gray:      #888898;
+  --v-false:   #ff5555;
 
   --font-sans:    'Epilogue', system-ui, sans-serif;
   --font-heading: 'Syne', system-ui, sans-serif;
@@ -57,6 +58,13 @@
   --text:      #000000;
   --text-raw:  0,0,0;
   --muted:     rgba(0,0,0,0.45);
+
+  /* Status colors — darkened for light-mode legibility */
+  --green:     #007a55;
+  --yellow:    #8a6200;
+  --cyan:      #0891a8;
+  --gray:      #4a4a5a;
+  --v-false:   #cc1111;
 
   /* Structural surface tokens */
   --header-bg:         rgba(255,255,255,0.95);
@@ -367,6 +375,13 @@ textarea::placeholder { color: rgba(var(--text-raw), 0.30); }
 [data-theme="light"] .char-count           { color: rgba(0,0,0,0.55); }
 [data-theme="light"] .demo-link            { color: #0e9f8e; }
 [data-theme="light"] .demo-link:hover      { color: #0b7a6d; }
+
+/* Light-mode: darken hardcoded cyan source chips */
+[data-theme="light"] .source-chip {
+  color: #0070a0;
+  border-color: rgba(0,112,160,0.3);
+  background: rgba(0,112,160,0.07);
+}
 
 /* ── Buttons ─────────────────────────────────────────── */
 .btn-row { display: flex; gap: 10px; margin-bottom: 28px; }
@@ -772,6 +787,160 @@ textarea::placeholder { color: rgba(var(--text-raw), 0.30); }
   color: rgba(139,92,246,0.9);
   border-radius: 6px;
   padding: 3px 9px;
+}
+
+/* ── Extension Panel ─────────────────────────────────── */
+.ext-main {
+  padding: 24px 16px 40px;
+  max-width: 100%;
+}
+
+.ext-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ext-panel--results {
+  gap: 14px;
+}
+
+/* Idle state */
+.ext-idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 48px 24px;
+  gap: 12px;
+}
+
+.ext-idle-icon {
+  font-size: 36px;
+  margin-bottom: 4px;
+}
+
+.ext-idle-title {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ext-idle-sub {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 300;
+  line-height: 1.7;
+  max-width: 280px;
+}
+
+.ext-analyze-btn {
+  margin-top: 8px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 14px 36px;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.2px;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.ext-analyze-btn:hover {
+  background: var(--accent-dk);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(139,92,246,0.35);
+}
+
+/* Loading state */
+.ext-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  justify-content: center;
+}
+
+.ext-load-label {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 300;
+}
+
+/* Verdict banner */
+.ext-verdict-banner {
+  border: 1px solid;
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ext-verdict-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ext-verdict-icon {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ext-verdict-label {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  flex: 1;
+}
+
+.ext-verdict-conf {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 800;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+/* Finding chips */
+.ext-findings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ext-finding-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid;
+}
+
+/* Reset button */
+.ext-reset-btn {
+  background: var(--btn-secondary-bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  align-self: flex-start;
+}
+.ext-reset-btn:hover {
+  background: var(--btn-secondary-hvr);
+  color: var(--text);
 }
 
 /* ══════════════════════════════════════════════════════

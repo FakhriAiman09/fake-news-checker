@@ -10,7 +10,7 @@ import LoadingCard from "./components/LoadingCard";
 import ResultsSummary from "./components/ResultsSummary";
 import ClaimCard from "./components/ClaimCard";
 import ImageCheck from "./components/ImageCheck";
-import GrabInput from "./components/GrabInput";
+import ExtensionPanel from "./components/ExtensionPanel";
 import { IS_EXTENSION } from "./pageGrabber";
 
 export default function App() {
@@ -106,6 +106,17 @@ export default function App() {
       : claims.filter(c => (c.verdict || "UNVERIFIABLE").toUpperCase() === filter)
     : [];
 
+  if (IS_EXTENSION) {
+    return (
+      <div className="app">
+        <Header theme={theme} onToggleTheme={toggleTheme} />
+        <main className="main ext-main">
+          <ExtensionPanel />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <Header theme={theme} onToggleTheme={toggleTheme} />
@@ -126,14 +137,6 @@ export default function App() {
           >
             🖼️ Image
           </button>
-          {IS_EXTENSION && (
-            <button
-              className={`mode-tab${mode === "grab" ? " mode-tab--active" : ""}`}
-              onClick={() => setMode("grab")}
-            >
-              📋 Grab Text
-            </button>
-          )}
         </div>
 
         <div className="mode-panel">
@@ -187,15 +190,6 @@ export default function App() {
           )}
 
           {mode === "image" && <ImageCheck />}
-
-          {mode === "grab" && (
-            <GrabInput
-              transcript={transcript}
-              setTranscript={setTranscript}
-              loading={loading}
-              onAnalyze={analyze}
-            />
-          )}
         </div>
       </main>
     </div>
