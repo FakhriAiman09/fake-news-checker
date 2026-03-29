@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 import { factCheck } from "./Api";
-import { getTranscript } from "./youtube";
+import { getTranscript, getVideoId } from "./youtube";
 
 import Header from "./components/Header";
 import Hero from "./components/Hero";
@@ -11,13 +11,25 @@ import ResultsSummary from "./components/ResultsSummary";
 import ClaimCard from "./components/ClaimCard";
 
 export default function App() {
+  const [theme,       setTheme]       = useState("dark");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme(t => t === "dark" ? "light" : "dark");
+  }
+
   const [youtubeUrl,  setYoutubeUrl]  = useState("");
+  const [videoId,     setVideoId]     = useState(null);
   const [transcript,  setTranscript]  = useState("");
   const [fetching,    setFetching]    = useState(false);
   const [loading,     setLoading]     = useState(false);
   const [progress,    setProgress]    = useState(0);
   const [progLabel,   setProgLabel]   = useState("");
   const [claims,      setClaims]      = useState(null);
+  const [fromCache,   setFromCache]   = useState(false);
   const [error,       setError]       = useState("");
   const [filter,      setFilter]      = useState("ALL");
 
@@ -31,9 +43,14 @@ export default function App() {
     setError("");
     setFetching(true);
     setTranscript("");
+    setVideoId(null);
     try {
+      const id   = getVideoId(youtubeUrl.trim());
+      console.log("[fetch] Extracted videoId:", id);
       const text = await getTranscript(youtubeUrl.trim());
+      console.log("[fetch] Got transcript, length:", text.length);
       setTranscript(text);
+      setVideoId(id);
     } catch (err) {
       setError("YouTube error: " + err.message);
     } finally {
@@ -43,20 +60,30 @@ export default function App() {
 
   async function analyze() {
     if (!transcript.trim()) { setError("Paste a transcript to analyze."); return; }
+
+    console.log("[analyze] Starting — videoId:", videoId);
+
     setError("");
     setClaims(null);
+    setFromCache(false);
     setFilter("ALL");
     setLoading(true);
     prog(10, "Connecting to OpenAI...");
+
     try {
-      prog(40, "Extracting and verifying claims...");
-      const results = await factCheck(transcript);
-      prog(100, "Done!");
+      prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");
+      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId);
+
+      console.log("[analyze] Done — fromCache:", cached, "claims:", result.length);
+
+      prog(100, cached ? "Loaded from cache!" : "Done!");
       setTimeout(() => {
         setLoading(false);
-        setClaims(results);
+        setClaims(result);
+        setFromCache(cached);
       }, 300);
     } catch (err) {
+      console.error("[analyze] Error:", err);
       setLoading(false);
       setError("Error: " + err.message);
     }
@@ -77,7 +104,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header />
+      <Header theme={theme} onToggleTheme={toggleTheme} />
 
       <main className="main">
         <Hero />
@@ -104,6 +131,18 @@ export default function App() {
               activeFilter={filter}
               onFilter={setFilter}
             />
+
+            {fromCache && (
+              <div style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                background: "rgba(37,244,238,0.08)",
+                border: "1px solid rgba(37,244,238,0.2)",
+                color: "#25f4ee", fontSize: 12, padding: "6px 14px",
+                borderRadius: 20, marginBottom: 16
+              }}>
+                ⚡ Loaded from cache — no API call used
+              </div>
+            )}
 
             <div className="claims-list">
               {visibleClaims.length === 0 ? (

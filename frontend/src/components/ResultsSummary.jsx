@@ -1,35 +1,31 @@
-const FILTERS = ["ALL", "TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"];
+const STATS = [
+  { filter: "ALL",          label: "Claims",    color: "#e8e8f0" },
+  { filter: "TRUE",         label: "True",      color: "#00e5a0" },
+  { filter: "FALSE",        label: "False",     color: "#ff5555" },
+  { filter: "MISLEADING",   label: "Misleading",color: "#ffd60a" },
+  { filter: "UNVERIFIABLE", label: "Can't tell",color: "#888898" },
+];
 
 export default function ResultsSummary({ counts, activeFilter, onFilter }) {
+  const values = {
+    ALL:          counts.total,
+    TRUE:         counts.true,
+    FALSE:        counts.false,
+    MISLEADING:   counts.other,
+    UNVERIFIABLE: counts.total - counts.true - counts.false - counts.other,
+  };
+
   return (
     <div className="results-header">
       <div className="summary-strip">
-        <div className="stat-cell">
-          <span className="stat-num" style={{ color: "#e8e8f0" }}>{counts.total}</span>
-          <span className="stat-lbl">Claims</span>
-        </div>
-        <div className="stat-cell">
-          <span className="stat-num" style={{ color: "#00e5a0" }}>{counts.true}</span>
-          <span className="stat-lbl">True</span>
-        </div>
-        <div className="stat-cell">
-          <span className="stat-num" style={{ color: "#ff5555" }}>{counts.false}</span>
-          <span className="stat-lbl">False</span>
-        </div>
-        <div className="stat-cell">
-          <span className="stat-num" style={{ color: "#ffd60a" }}>{counts.other}</span>
-          <span className="stat-lbl">Misleading / unclear</span>
-        </div>
-      </div>
-
-      <div className="filter-row">
-        {FILTERS.map((f) => (
+        {STATS.map(({ filter, label, color }) => (
           <button
-            key={f}
-            className={`filter-btn ${activeFilter === f ? "filter-btn--active" : ""} filter-btn--${f}`}
-            onClick={() => onFilter(f)}
+            key={filter}
+            className={`stat-cell ${activeFilter === filter ? "stat-cell--active" : ""} stat-cell--${filter}`}
+            onClick={() => onFilter(filter)}
           >
-            {f}
+            <span className="stat-num" style={{ color }}>{values[filter]}</span>
+            <span className="stat-lbl">{label}</span>
           </button>
         ))}
       </div>
