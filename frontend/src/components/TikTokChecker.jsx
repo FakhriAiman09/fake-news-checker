@@ -82,7 +82,7 @@ const SYSTEM_PROMPT = [
   "- argument_verdict judges the whole argument, not just individual points.",
 ].join("\n");
 
-const STEPS = ["Upload video", "Extract audio", "faster-whisper", "GPT-4o check"];
+const STEPS = ["Upload video", "Extract audio", "faster-whisper", "GPT-4.1 check"];
 
 function Steps({ active }) {
   return (
@@ -262,7 +262,7 @@ export default function TikTokChecker() {
 
   const runFactCheck = async ({ fullText, statements }) => {
     setStage(STAGE.CHECKING);
-    setProgress("GPT-4o is reading the full video narrative...");
+    setProgress("GPT-4.1 is reading the full video narrative...");
     setProgressPct(85);
 
     const fmt = (s) => "[" + s.start.toFixed(1) + "s] " + s.text;
@@ -281,7 +281,7 @@ export default function TikTokChecker() {
         Authorization: "Bearer " + OPENAI_KEY,
       },
       body: JSON.stringify({
-        model: "gpt-4o",
+        model: "gpt-4.1",
         max_tokens: 2000,
         response_format: { type: "json_object" },
         messages: [

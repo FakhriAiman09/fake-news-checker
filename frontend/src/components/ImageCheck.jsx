@@ -130,7 +130,7 @@ export default function ImageCheck() {
         <div className="loading-card">
           <div className="loading-row">
             <div className="spinner" />
-            <span className="loading-label">Analyzing image with GPT-4o…</span>
+            <span className="loading-label">Analyzing image with GPT-4.1…</span>
           </div>
           <div className="progress-track">
             <div className="progress-fill" style={{ width: "65%" }} />
