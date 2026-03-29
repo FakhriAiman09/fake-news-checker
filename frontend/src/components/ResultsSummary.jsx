@@ -3,7 +3,7 @@ const STATS = [
   { filter: "TRUE",         label: "True",       numClass: "text-emerald-400" },
   { filter: "FALSE",        label: "False",      numClass: "text-rose-400" },
   { filter: "MISLEADING",   label: "Misleading", numClass: "text-amber-400" },
-  { filter: "UNVERIFIABLE", label: "Can't tell", numClass: "text-slate-400" },
+  { filter: "UNVERIFIABLE", label: "Unverifiable", numClass: "text-slate-400" },
 ];
 
 export default function ResultsSummary({ counts, activeFilter, onFilter }) {

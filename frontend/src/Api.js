@@ -1,31 +1,5 @@
 const BASE_URL = import.meta.env.VITE_API_URL;
 const CACHE_SCHEMA_VERSION = 3;
-
-const BASE_CLAIM_PROPERTIES = {
-  claim: { type: "string" },
-  verdict: {
-    type: "string",
-    enum: ["TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"],
-  },
-  confidence: { type: "integer", minimum: 0, maximum: 100 },
-  explanation: { type: "string" },
-  sources: {
-    type: "array",
-    maxItems: 3,
-    items: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        name: { type: "string" },
-        url: { type: "string" },
-      },
-      required: ["name", "url"],
-    },
-  },
-};
-
-const BASE_CLAIM_REQUIRED = ["claim", "verdict", "confidence", "explanation", "sources"];
-
 function sanitizeSources(sources) {
   if (!Array.isArray(sources)) {
     return [];
@@ -94,92 +68,6 @@ function normalizeClaim(claim, snippets = []) {
     timestampStart: typeof primarySnippet?.start === "number" ? primarySnippet.start : null,
   };
 }
-
-function extractRefusal(data) {
-  const output = Array.isArray(data.output) ? data.output : [];
-  for (const item of output) {
-    const content = Array.isArray(item.content) ? item.content : [];
-    for (const part of content) {
-      if (part.type === "refusal" && part.refusal) {
-        return part.refusal;
-      }
-    }
-  }
-  return null;
-}
-
-function extractOutputText(data) {
-  if (typeof data.output_text === "string" && data.output_text.trim()) {
-    return data.output_text;
-  }
-
-  const output = Array.isArray(data.output) ? data.output : [];
-  for (const item of output) {
-    const content = Array.isArray(item.content) ? item.content : [];
-    for (const part of content) {
-      if (typeof part?.text === "string" && part.text.trim()) {
-        return part.text;
-      }
-      if (typeof part?.output_text === "string" && part.output_text.trim()) {
-        return part.output_text;
-      }
-    }
-  }
-
-  return "";
-}
-
-function explainEmptyResponse(data) {
-  if (data?.error?.message) {
-    return data.error.message;
-  }
-
-  if (data?.status === "incomplete") {
-    const reason = data?.incomplete_details?.reason || "unknown";
-    return `OpenAI returned an incomplete response (${reason}).`;
-  }
-
-  const refusal = extractRefusal(data);
-  if (refusal) {
-    return refusal;
-  }
-
-  const outputTypes = Array.isArray(data?.output)
-    ? data.output.map((item) => item?.type).filter(Boolean)
-    : [];
-  if (outputTypes.length) {
-    return `OpenAI returned no final text output. Output items: ${outputTypes.join(", ")}.`;
-  }
-
-  return "OpenAI returned an empty response.";
-}
-
-function parseStructuredResponse(raw) {
-  const trimmed = raw.trim();
-
-  try {
-    return JSON.parse(trimmed);
-  } catch {}
-
-  const withoutFences = trimmed.replace(/```json|```/gi, "").trim();
-  try {
-    return JSON.parse(withoutFences);
-  } catch {}
-
-  const firstObject = withoutFences.indexOf("{");
-  const lastObject = withoutFences.lastIndexOf("}");
-  if (firstObject !== -1 && lastObject !== -1 && lastObject > firstObject) {
-    const candidate = withoutFences.slice(firstObject, lastObject + 1);
-    try {
-      return JSON.parse(candidate);
-    } catch {}
-  }
-
-  throw new Error(
-    `Could not parse grounded fact-check response. Raw response starts with: ${withoutFences.slice(0, 400)} ... ends with: ${withoutFences.slice(-200)}`
-  );
-}
-
 async function readJsonResponse(res) {
   const text = await res.text();
 

@@ -55,54 +55,75 @@ LOW_VALUE_URL_PATTERNS = [
     "/login",
     "/signin",
 ]
+BASE_CLAIM_ITEM_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "claim": {"type": "string"},
+        "verdict": {
+            "type": "string",
+            "enum": ["TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"],
+        },
+        "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+        "explanation": {"type": "string"},
+        "sources": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "name": {"type": "string"},
+                    "url": {"type": "string"},
+                },
+                "required": ["name", "url"],
+            },
+        },
+    },
+    "required": [
+        "claim",
+        "verdict",
+        "confidence",
+        "explanation",
+        "sources",
+    ],
+}
 FACT_CHECK_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
         "claims": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "properties": {
-                    "claim": {"type": "string"},
-                    "verdict": {
-                        "type": "string",
-                        "enum": ["TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"],
-                    },
-                    "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
-                    "explanation": {"type": "string"},
-                    "sources": {
-                        "type": "array",
-                        "maxItems": 3,
-                        "items": {
-                            "type": "object",
-                            "additionalProperties": False,
-                            "properties": {
-                                "name": {"type": "string"},
-                                "url": {"type": "string"},
-                            },
-                            "required": ["name", "url"],
-                        },
-                    },
-                    "primarySnippetIndex": {"type": "integer"},
-                    "snippetIndexes": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 5,
-                        "items": {"type": "integer"},
-                    },
-                },
-                "required": [
-                    "claim",
-                    "verdict",
-                    "confidence",
-                    "explanation",
-                    "sources",
-                    "primarySnippetIndex",
-                    "snippetIndexes",
-                ],
-            },
+            "items": BASE_CLAIM_ITEM_SCHEMA,
+        }
+    },
+    "required": ["claims"],
+}
+SNIPPET_CLAIM_ITEM_SCHEMA = {
+    **BASE_CLAIM_ITEM_SCHEMA,
+    "properties": {
+        **BASE_CLAIM_ITEM_SCHEMA["properties"],
+        "primarySnippetIndex": {"type": "integer"},
+        "snippetIndexes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {"type": "integer"},
+        },
+    },
+    "required": [
+        *BASE_CLAIM_ITEM_SCHEMA["required"],
+        "primarySnippetIndex",
+        "snippetIndexes",
+    ],
+}
+SNIPPET_FACT_CHECK_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "claims": {
+            "type": "array",
+            "items": SNIPPET_CLAIM_ITEM_SCHEMA,
         }
     },
     "required": ["claims"],
@@ -132,7 +153,8 @@ Given a social media video transcript:
 10. If you find credible sources, put them in "sources" using real HTTPS URLs.
 11. If you cannot find a credible source for a claim but can still assess it, keep the claim and return "sources": [].
 12. Do not put markdown links, bare URLs, citation parentheses, or source names inside "claim" or "explanation".
-13. Put all citations only inside the "sources" array."""
+13. Put all citations only inside the "sources" array.
+14. Make sure the sources are real and valid."""
 SNIPPET_SYSTEM_PROMPT = f"""{BASE_SYSTEM_PROMPT}
 For each claim also include:
 - "primarySnippetIndex": the single best supporting transcript snippet index
@@ -384,6 +406,8 @@ def post_openai(payload):
 def call_openai_fact_check(transcript, source_language_name=None, source_language=None, snippets=None):
     snippets = snippets or []
     has_snippets = isinstance(snippets, list) and len(snippets) > 0
+    response_schema = SNIPPET_FACT_CHECK_SCHEMA if has_snippets else FACT_CHECK_SCHEMA
+    response_schema_name = "snippet_fact_check_result" if has_snippets else "fact_check_result"
     language_context = ""
     if source_language_name or source_language:
         language_context = (
@@ -410,9 +434,9 @@ def call_openai_fact_check(transcript, source_language_name=None, source_languag
         "text": {
             "format": {
                 "type": "json_schema",
-                "name": "snippet_fact_check_result",
+                "name": response_schema_name,
                 "strict": True,
-                "schema": FACT_CHECK_SCHEMA,
+                "schema": response_schema,
             }
         },
     }
