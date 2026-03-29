@@ -10,13 +10,14 @@ const STAGE = {
   ERROR:        "error",
 };
 
+const OPENAI_KEY = import.meta.env.VITE_OPENAI_KEY;
+
 const Icon = ({ d, size = 18, color = "currentColor", fill = "none" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d={d} />
   </svg>
 );
 const UploadIcon = () => <Icon d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />;
-const KeyIcon    = () => <Icon d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 11-7.778 7.778 5.5 5.5 0 017.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />;
 const CheckIcon  = () => <Icon d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" fill="#22c55e" color="#22c55e" />;
 const CrossIcon  = () => <Icon d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" fill="#ef4444" color="#ef4444" />;
 const WarnIcon   = () => <Icon d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" fill="#f59e0b" color="#f59e0b" />;
@@ -144,8 +145,6 @@ function Spinner() {
 }
 
 export default function TikTokChecker() {
-  const [openaiKey,        setOpenaiKey]        = useState("");
-  const [keyVisible,       setKeyVisible]       = useState(false);
   const [stage,            setStage]            = useState(STAGE.IDLE);
   const [videoFile,        setVideoFile]        = useState(null);
   const [videoUrl,         setVideoUrl]         = useState(null);
@@ -237,7 +236,7 @@ export default function TikTokChecker() {
 
     const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
-      headers: { Authorization: "Bearer " + openaiKey.trim() },
+      headers: { Authorization: "Bearer " + OPENAI_KEY },
       body: formData,
     });
 
@@ -283,7 +282,7 @@ export default function TikTokChecker() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + openaiKey.trim(),
+        Authorization: "Bearer " + OPENAI_KEY,
       },
       body: JSON.stringify({
         model: "gpt-4o",
@@ -308,7 +307,7 @@ export default function TikTokChecker() {
 
   const handleAnalyze = async () => {
     if (!videoFile) return;
-    if (!openaiKey.trim()) { setError("Please enter your OpenAI API key."); return; }
+    if (!OPENAI_KEY) { setError("OpenAI API key not configured. Add VITE_OPENAI_KEY to your .env file."); return; }
     setError(""); setProgressPct(0);
 
     try {
@@ -354,26 +353,6 @@ export default function TikTokChecker() {
     <div className="tt-checker">
 
       <Steps active={stageIndex} />
-
-      {/* API key */}
-      <div className="tt-field">
-        <label className="tt-field-label">
-          <KeyIcon /> OpenAI API Key
-        </label>
-        <div className="tt-key-row">
-          <input
-            type={keyVisible ? "text" : "password"}
-            value={openaiKey}
-            onChange={e => setOpenaiKey(e.target.value)}
-            placeholder="sk-..."
-            className="api-input"
-          />
-          <button className="btn-secondary" onClick={() => setKeyVisible(!keyVisible)}>
-            {keyVisible ? "Hide" : "Show"}
-          </button>
-        </div>
-        <p className="tt-field-hint">Used only in your browser. Never stored or sent anywhere else.</p>
-      </div>
 
       {/* Upload */}
       <div
