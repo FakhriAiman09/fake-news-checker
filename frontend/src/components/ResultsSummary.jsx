@@ -11,8 +11,8 @@ export default function ResultsSummary({ counts, activeFilter, onFilter }) {
     ALL:          counts.total,
     TRUE:         counts.true,
     FALSE:        counts.false,
-    MISLEADING:   counts.other,
-    UNVERIFIABLE: counts.total - counts.true - counts.false - counts.other,
+    MISLEADING:   counts.misleading,
+    UNVERIFIABLE: counts.unverifiable,
   };
 
   return (

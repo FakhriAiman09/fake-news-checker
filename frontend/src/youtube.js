@@ -38,5 +38,5 @@ export async function getTranscript(videoUrl) {
     throw new Error(data.error || "Backend error.");
   }
 
-  return data.transcript;
+  return data;
 }

@@ -24,6 +24,8 @@ export default function App() {
   const [youtubeUrl,  setYoutubeUrl]  = useState("");
   const [videoId,     setVideoId]     = useState(null);
   const [transcript,  setTranscript]  = useState("");
+  const [sourceLanguage, setSourceLanguage] = useState(null);
+  const [sourceLanguageName, setSourceLanguageName] = useState(null);
   const [fetching,    setFetching]    = useState(false);
   const [loading,     setLoading]     = useState(false);
   const [progress,    setProgress]    = useState(0);
@@ -44,13 +46,17 @@ export default function App() {
     setFetching(true);
     setTranscript("");
     setVideoId(null);
+    setSourceLanguage(null);
+    setSourceLanguageName(null);
     try {
-      const id   = getVideoId(youtubeUrl.trim());
+      const id = getVideoId(youtubeUrl.trim());
       console.log("[fetch] Extracted videoId:", id);
-      const text = await getTranscript(youtubeUrl.trim());
-      console.log("[fetch] Got transcript, length:", text.length);
-      setTranscript(text);
-      setVideoId(id);
+      const data = await getTranscript(youtubeUrl.trim());
+      console.log("[fetch] Got transcript, length:", data.transcript.length);
+      setTranscript(data.transcript);
+      setVideoId(data.videoId || id);
+      setSourceLanguage(data.sourceLanguage || null);
+      setSourceLanguageName(data.sourceLanguageName || null);
     } catch (err) {
       setError("YouTube error: " + err.message);
     } finally {
@@ -72,7 +78,10 @@ export default function App() {
 
     try {
       prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");
-      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId);
+      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId, {
+        sourceLanguage,
+        sourceLanguageName,
+      });
 
       console.log("[analyze] Done — fromCache:", cached, "claims:", result.length);
 
@@ -93,7 +102,8 @@ export default function App() {
     total: claims.length,
     true:  claims.filter(c => c.verdict === "TRUE").length,
     false: claims.filter(c => c.verdict === "FALSE").length,
-    other: claims.filter(c => !["TRUE", "FALSE"].includes(c.verdict)).length,
+    misleading: claims.filter(c => c.verdict === "MISLEADING").length,
+    unverifiable: claims.filter(c => c.verdict === "UNVERIFIABLE").length,
   };
 
   const visibleClaims = claims
