@@ -23,10 +23,15 @@ function formatTimestamp(seconds) {
   return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
-export default function ClaimCard({ claim }) {
+export default function ClaimCard({ claim, videoId }) {
   const verdict    = (claim.verdict || "UNVERIFIABLE").toUpperCase();
   const confidence = claim.confidence ?? 70;
-  const color      = VERDICT_COLOR[verdict] || "#888898";
+  const color      = VERDICT_CSS_COLOR[verdict] || "#888898";
+
+  const timestampLabel = formatTimestamp(claim.timestampStart);
+  const timestampUrl = videoId && timestampLabel
+    ? `https://www.youtube.com/watch?v=${videoId}&t=${Math.floor(claim.timestampStart)}s`
+    : null;
 
   return (
     <div className="claim-card">
