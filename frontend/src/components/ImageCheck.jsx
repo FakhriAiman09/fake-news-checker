@@ -8,19 +8,19 @@ const VERDICT_LABEL = {
   UNCERTAIN:   "Uncertain",
 };
 
-const VERDICT_COLOR = {
-  LIKELY_AI:   "#ff5555",
-  POSSIBLY_AI: "#ffd60a",
-  LIKELY_REAL: "#00e5a0",
-  UNCERTAIN:   "#888898",
+const VERDICT_STYLE = {
+  LIKELY_AI:   { tag: "bg-rose-500/10 text-rose-400 border-rose-500/25",       bar: "bg-rose-500" },
+  POSSIBLY_AI: { tag: "bg-amber-400/10 text-amber-400 border-amber-400/25",    bar: "bg-amber-400" },
+  LIKELY_REAL: { tag: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", bar: "bg-emerald-400" },
+  UNCERTAIN:   { tag: "bg-slate-500/10 text-slate-400 border-slate-500/25",    bar: "bg-slate-500" },
 };
 
 export default function ImageCheck() {
-  const [image,    setImage]   = useState(null);
+  const [image,    setImage]    = useState(null);
   const [dragging, setDragging] = useState(false);
-  const [loading,  setLoading] = useState(false);
-  const [result,   setResult]  = useState(null);
-  const [error,    setError]   = useState("");
+  const [loading,  setLoading]  = useState(false);
+  const [result,   setResult]   = useState(null);
+  const [error,    setError]    = useState("");
   const inputRef = useRef();
 
   function handleFile(file) {
@@ -62,37 +62,52 @@ export default function ImageCheck() {
     setError("");
   }
 
-  const color = result ? (VERDICT_COLOR[result.verdict] || "#888898") : null;
+  const style = result ? (VERDICT_STYLE[result.verdict] || VERDICT_STYLE.UNCERTAIN) : null;
 
   return (
-    <div className="image-check">
+    <div className="flex flex-col gap-4">
 
       {/* Drop zone */}
       <div
-        className={`image-drop-zone${image ? " image-drop-zone--filled" : ""}${dragging ? " image-drop-zone--drag" : ""}`}
+        className={`relative border-2 border-dashed rounded-xl transition-all duration-200 ${
+          dragging
+            ? "border-violet-500 bg-violet-500/5"
+            : image
+            ? "border-slate-700 bg-slate-900/30 cursor-default"
+            : "border-slate-200 dark:border-slate-700 hover:border-violet-500/60 hover:bg-violet-500/5 bg-slate-50 dark:bg-slate-900/30 cursor-pointer"
+        }`}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
       >
         {image ? (
-          <>
-            <img src={image.dataUrl} className="image-preview" alt="Uploaded" />
-            <button className="image-clear-btn" onClick={clear} title="Remove image">✕</button>
-          </>
-        ) : (
-          <div className="image-drop-placeholder">
-            <svg className="image-upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <path d="M4 16l4-4 4 4 4-6 4 6" strokeLinecap="round" strokeLinejoin="round"/>
-              <rect x="3" y="3" width="18" height="18" rx="3"/>
-              <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/>
-            </svg>
-            <span className="image-drop-text">
-              {dragging ? "Drop it!" : "Drag & drop an image"}
-            </span>
-            <span className="image-drop-sub">PNG · JPG · WEBP</span>
+          <div className="relative">
+            <img src={image.dataUrl} className="w-full max-h-72 object-contain rounded-xl" alt="Uploaded" />
             <button
-              className="btn-secondary image-browse-btn"
-              onClick={() => inputRef.current.click()}
+              className="absolute top-2 right-2 w-7 h-7 flex items-center justify-center rounded-lg bg-slate-900/80 text-slate-300 hover:bg-slate-800 text-xs transition-all duration-150 active:scale-90"
+              onClick={clear}
+              title="Remove image"
+            >
+              ✕
+            </button>
+          </div>
+        ) : (
+          <div
+            className="flex flex-col items-center gap-2.5 py-12 px-6 text-center"
+            onClick={() => inputRef.current.click()}
+          >
+            <svg className="w-10 h-10 text-slate-400 dark:text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M4 16l4-4 4 4 4-6 4 6" strokeLinecap="round" strokeLinejoin="round" />
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+            </svg>
+            <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
+              {dragging ? "Drop it here" : "Drag & drop an image"}
+            </span>
+            <span className="text-xs text-slate-400 dark:text-slate-600">PNG · JPG · WEBP</span>
+            <button
+              className="mt-1 px-4 py-2 rounded-lg text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
+              onClick={(e) => { e.stopPropagation(); inputRef.current.click(); }}
             >
               Browse files
             </button>
@@ -104,68 +119,75 @@ export default function ImageCheck() {
         ref={inputRef}
         type="file"
         accept="image/*"
-        style={{ display: "none" }}
+        className="hidden"
         onChange={(e) => handleFile(e.target.files[0])}
       />
 
-      {/* Action button */}
-      <div className="btn-row">
+      {/* Action buttons */}
+      <div className="flex gap-2">
         <button
-          className="btn-primary"
+          className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-900/20 active:scale-95 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
           onClick={analyze}
           disabled={!image || loading}
         >
-          {loading ? "Analyzing…" : "🔍 Check for AI"}
+          {loading ? "Analyzing..." : "Check for AI"}
         </button>
         {image && (
-          <button className="btn-secondary" onClick={() => inputRef.current.click()}>
+          <button
+            className="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
+            onClick={() => inputRef.current.click()}
+          >
             Change image
           </button>
         )}
       </div>
 
-      {error && <div className="error-card">{error}</div>}
+      {/* Error */}
+      {error && (
+        <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 rounded-xl p-4 text-sm">
+          {error}
+        </div>
+      )}
 
+      {/* Loading */}
       {loading && (
-        <div className="loading-card">
-          <div className="loading-row">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+          <div className="flex items-center gap-3 mb-3">
             <div className="spinner" />
-            <span className="loading-label">Analyzing image with GPT-4.1…</span>
+            <span className="text-sm text-slate-600 dark:text-slate-300">Analyzing image with GPT-4.1...</span>
           </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: "65%" }} />
+          <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-violet-600 to-violet-400 rounded-full w-[65%]" />
           </div>
         </div>
       )}
 
-      {result && (
-        <div className="image-result-card">
-          <div className="image-result-top">
-            <span
-              className="verdict-tag"
-              style={{
-                color,
-                background: `${color}18`,
-                border: `1px solid ${color}40`,
-              }}
-            >
+      {/* Result */}
+      {result && style && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold border ${style.tag}`}>
               {VERDICT_LABEL[result.verdict] || result.verdict}
             </span>
-            <div className="conf-row">
-              <span className="conf-label">Confidence</span>
-              <div className="conf-bar">
-                <div className="conf-inner" style={{ width: `${result.confidence}%`, background: color }} />
+            <div className="flex items-center gap-2.5 flex-1 min-w-[160px]">
+              <span className="text-xs text-slate-400 dark:text-slate-500 flex-shrink-0">Confidence</span>
+              <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div className={`h-full rounded-full transition-all duration-500 ${style.bar}`} style={{ width: `${result.confidence}%` }} />
               </div>
-              <span className="conf-pct">{result.confidence}%</span>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 w-9 text-right">{result.confidence}%</span>
             </div>
           </div>
 
-          <div className="claim-explanation">{result.explanation}</div>
+          <div className="bg-slate-50 dark:bg-slate-800/60 rounded-lg px-3.5 py-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            {result.explanation}
+          </div>
 
           {result.signals?.length > 0 && (
-            <div className="sources-row">
+            <div className="flex flex-wrap gap-1.5">
               {result.signals.map((s, i) => (
-                <span key={i} className="signal-chip">{s}</span>
+                <span key={i} className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                  {s}
+                </span>
               ))}
             </div>
           )}

@@ -28,39 +28,56 @@ export default function GrabInput({
   return (
     <>
       {/* Grab button row */}
-      <div className="api-section">
-        <div className="input-row">
-          <button
-            className="grab-btn"
-            onClick={handleGrab}
-            disabled={grabbing}
-          >
-            {grabbing ? "Grabbing…" : "📋 Grab text from this page"}
-          </button>
-          <span className="grab-hint">or highlight text first to grab a selection</span>
-        </div>
-        {grabError && <span className="grab-error">{grabError}</span>}
+      <div className="flex items-center gap-3 mb-4 flex-wrap">
+        <button
+          className="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={handleGrab}
+          disabled={grabbing}
+        >
+          {grabbing ? "Grabbing..." : "Grab text from this page"}
+        </button>
+        <span className="text-xs text-slate-400 dark:text-slate-500">
+          or highlight text first to grab a selection
+        </span>
       </div>
 
+      {grabError && (
+        <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 rounded-xl p-3 text-xs mb-3">
+          {grabError}
+        </div>
+      )}
+
       {/* Transcript textarea */}
-      <div className="transcript-box">
-        <span className="field-label">Transcript</span>
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden mb-4">
+        <div className="px-4 pt-3 pb-1">
+          <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+            Transcript
+          </span>
+        </div>
         <textarea
+          className="w-full bg-transparent px-4 pb-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 resize-none focus:outline-none min-h-[140px] leading-relaxed"
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
           placeholder="Grabbed text will appear here — or paste it manually."
         />
-        <div className="textarea-footer">
-          <span className="char-count">{transcript.length} characters</span>
-          <button className="demo-link" onClick={() => setTranscript(DEMO)}>
-            ↗ load example
+        <div className="flex items-center justify-between px-4 py-2.5 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-xs text-slate-400 dark:text-slate-500">{transcript.length} characters</span>
+          <button
+            className="text-xs text-violet-500 hover:text-violet-400 transition-colors duration-150"
+            onClick={() => setTranscript(DEMO)}
+          >
+            load example
           </button>
         </div>
       </div>
 
-      <div className="btn-row">
-        <button className="btn-primary" onClick={onAnalyze} disabled={loading}>
-          {loading ? "Analyzing…" : "🔍 Analyze claims"}
+      <div className="flex justify-end">
+        <button
+          className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-900/20 active:scale-95 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={onAnalyze}
+          disabled={loading}
+        >
+          {loading ? "Analyzing..." : "Analyze claims"}
         </button>
       </div>
     </>

@@ -15,6 +15,12 @@ import { IS_EXTENSION } from "./pageGrabber";
 
 const TikTokChecker = lazy(() => import("./components/TikTokChecker"));
 
+const TABS = [
+  { id: "text",   label: "Youtube URL" },
+  { id: "image",  label: "Image" },
+  { id: "tiktok", label: "TikTok Video" },
+];
+
 export default function App() {
   const [theme,       setTheme]       = useState("dark");
   const [mode,        setMode]        = useState("text");
@@ -123,9 +129,9 @@ export default function App() {
 
   if (IS_EXTENSION) {
     return (
-      <div className="app">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
         <Header theme={theme} onToggleTheme={toggleTheme} />
-        <main className="main ext-main">
+        <main className="max-w-lg mx-auto px-4 py-6">
           <ExtensionPanel />
         </main>
       </div>
@@ -133,34 +139,31 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <Header theme={theme} onToggleTheme={toggleTheme} />
 
-      <main className="main">
+      <main className="max-w-2xl mx-auto px-4 pb-16">
         <Hero />
 
-        <div className="mode-tabs">
-          <button
-            className={`mode-tab${mode === "text"  ? " mode-tab--active" : ""}`}
-            onClick={() => setMode("text")}
-          >
-            📝 Youtube URL
-          </button>
-          <button
-            className={`mode-tab${mode === "image" ? " mode-tab--active" : ""}`}
-            onClick={() => setMode("image")}
-          >
-            🖼️ Image
-          </button>
-          <button
-            className={`mode-tab${mode === "tiktok" ? " mode-tab--active" : ""}`}
-            onClick={() => setMode("tiktok")}
-          >
-            🎵 TikTok Video
-          </button>
+        {/* Mode tabs */}
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 mb-6 w-fit">
+          {TABS.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setMode(tab.id)}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                mode === tab.id
+                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        <div className="mode-panel">
+        {/* Mode panel */}
+        <div>
           {mode === "text" && (
             <>
               <TranscriptInput
@@ -174,7 +177,11 @@ export default function App() {
                 onAnalyze={analyze}
               />
 
-              {error && <div className="error-card">{error}</div>}
+              {error && (
+                <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 rounded-xl p-4 text-sm my-4">
+                  {error}
+                </div>
+              )}
 
               {loading && <LoadingCard progress={progress} label={progLabel} />}
 
@@ -187,20 +194,16 @@ export default function App() {
                   />
 
                   {fromCache && (
-                    <div style={{
-                      display: "inline-flex", alignItems: "center", gap: 6,
-                      background: "rgba(37,244,238,0.08)",
-                      border: "1px solid rgba(37,244,238,0.2)",
-                      color: "#25f4ee", fontSize: 12, padding: "6px 14px",
-                      borderRadius: 20, marginBottom: 16
-                    }}>
-                      ⚡ Loaded from cache — no API call used
+                    <div className="inline-flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs px-3.5 py-1.5 rounded-full mb-4">
+                      Loaded from cache — no API call used
                     </div>
                   )}
 
-                  <div className="claims-list">
+                  <div className="flex flex-col gap-3">
                     {visibleClaims.length === 0 ? (
-                      <div className="empty-filter">No claims match this filter.</div>
+                      <p className="text-sm text-slate-400 dark:text-slate-500 py-4 text-center">
+                        No claims match this filter.
+                      </p>
                     ) : (
                       visibleClaims.map((c, i) => <ClaimCard key={i} claim={c} />)
                     )}
@@ -212,7 +215,11 @@ export default function App() {
 
           {mode === "image" && <ImageCheck />}
           {mode === "tiktok" && (
-            <Suspense fallback={<div className="loading-card">Loading TikTok checker...</div>}>
+            <Suspense fallback={
+              <div className="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 text-sm text-slate-400 text-center">
+                Loading TikTok checker...
+              </div>
+            }>
               <TikTokChecker />
             </Suspense>
           )}

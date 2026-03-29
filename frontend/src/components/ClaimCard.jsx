@@ -1,32 +1,26 @@
-// CSS variable refs — light mode overrides in App.css handle darkening
-const VERDICT_CSS_COLOR = {
-  TRUE:         "var(--green)",
-  FALSE:        "var(--v-false)",
-  MISLEADING:   "var(--yellow)",
-  UNVERIFIABLE: "var(--gray)",
+const VERDICT_STYLE = {
+  TRUE:         { tag: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", bar: "bg-emerald-400" },
+  FALSE:        { tag: "bg-rose-500/10 text-rose-400 border-rose-500/25",          bar: "bg-rose-500" },
+  MISLEADING:   { tag: "bg-amber-400/10 text-amber-400 border-amber-400/25",       bar: "bg-amber-400" },
+  UNVERIFIABLE: { tag: "bg-slate-500/10 text-slate-400 border-slate-500/25",       bar: "bg-slate-500" },
 };
 
 function formatTimestamp(seconds) {
-  if (typeof seconds !== "number" || Number.isNaN(seconds) || seconds < 0) {
-    return null;
-  }
-
+  if (typeof seconds !== "number" || Number.isNaN(seconds) || seconds < 0) return null;
   const totalSeconds = Math.floor(seconds);
-  const hours = Math.floor(totalSeconds / 3600);
+  const hours   = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const remainingSeconds = totalSeconds % 60;
-
+  const secs    = totalSeconds % 60;
   if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
-
-  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+  return `${minutes}:${String(secs).padStart(2, "0")}`;
 }
 
 export default function ClaimCard({ claim, videoId }) {
   const verdict    = (claim.verdict || "UNVERIFIABLE").toUpperCase();
   const confidence = claim.confidence ?? 70;
-  const color      = VERDICT_CSS_COLOR[verdict] || "#888898";
+  const style      = VERDICT_STYLE[verdict] || VERDICT_STYLE.UNVERIFIABLE;
 
   const timestampLabel = formatTimestamp(claim.timestampStart);
   const timestampUrl = videoId && timestampLabel
@@ -34,30 +28,43 @@ export default function ClaimCard({ claim, videoId }) {
     : null;
 
   return (
-    <div className="claim-card">
-      <div className="claim-top">
-        <span className={`verdict-tag vt-${verdict}`}>{verdict}</span>
-        <span className="claim-text">{claim.claim}</span>
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700">
+
+      {/* Top row: verdict tag + claim text */}
+      <div className="flex items-start gap-3 mb-3">
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 mt-0.5 ${style.tag}`}>
+          {verdict}
+        </span>
+        <span className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug">
+          {claim.claim}
+        </span>
       </div>
 
-      <div className="claim-explanation">{claim.explanation}</div>
+      {/* Explanation */}
+      <div className="bg-slate-50 dark:bg-slate-800/60 rounded-lg px-3.5 py-2.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-3">
+        {claim.explanation}
+      </div>
 
+      {/* Transcript snippet */}
       {claim.primarySnippetText && (
-        <div className="claim-snippet">From transcript: "{claim.primarySnippetText}"</div>
+        <div className="border-l-2 border-violet-500/40 pl-3 mb-3 text-xs text-slate-500 dark:text-slate-400 italic leading-relaxed">
+          From transcript: &ldquo;{claim.primarySnippetText}&rdquo;
+        </div>
       )}
 
-      <div className="claim-footer">
-        <div className="conf-row">
-          <span className="conf-label">Confidence</span>
-          <div className="conf-bar">
-            <div className="conf-inner" style={{ width: `${confidence}%`, background: color }} />
+      {/* Footer: confidence + timestamp + sources */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs text-slate-400 dark:text-slate-500 w-20 flex-shrink-0">Confidence</span>
+          <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className={`h-full rounded-full transition-all duration-500 ${style.bar}`} style={{ width: `${confidence}%` }} />
           </div>
-          <span className="conf-pct">{confidence}%</span>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 w-9 text-right">{confidence}%</span>
         </div>
 
         {timestampUrl && timestampLabel && (
           <a
-            className="timestamp-link"
+            className="text-xs text-violet-500 hover:text-violet-400 transition-colors duration-150 w-fit"
             href={timestampUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -66,29 +73,30 @@ export default function ClaimCard({ claim, videoId }) {
           </a>
         )}
 
-        <div className="sources-row">
-          {(claim.sources || []).map((source, i) => {
-            if (source && typeof source === "object" && source.url) {
+        {(claim.sources || []).length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {(claim.sources || []).map((source, i) => {
+              if (source && typeof source === "object" && source.url) {
+                return (
+                  <a
+                    key={i}
+                    className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors duration-150 max-w-[200px] truncate"
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {source.name || source.url}
+                  </a>
+                );
+              }
               return (
-                <a
-                  key={i}
-                  className="source-chip"
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {source.name || source.url}
-                </a>
+                <span key={i} className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                  {typeof source === "string" ? source : "Source"}
+                </span>
               );
-            }
-
-            return (
-              <span key={i} className="source-chip">
-                {typeof source === "string" ? source : "Source"}
-              </span>
-            );
-          })}
-        </div>
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
