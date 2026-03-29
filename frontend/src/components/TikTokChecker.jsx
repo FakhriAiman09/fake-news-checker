@@ -82,7 +82,7 @@ const SYSTEM_PROMPT = [
   "- argument_verdict judges the whole argument, not just individual points.",
 ].join("\n");
 
-const STEPS = ["Upload video", "Extract audio", "Whisper STT", "GPT-4o check"];
+const STEPS = ["Upload video", "Extract audio", "faster-whisper", "GPT-4o check"];
 
 function Steps({ active }) {
   return (
@@ -224,25 +224,21 @@ export default function TikTokChecker() {
 
   const transcribeWithWhisper = async (audioBlob) => {
     setStage(STAGE.TRANSCRIBING);
-    setProgress("Sending audio to Whisper...");
+    setProgress("Transcribing with faster-whisper...");
     setProgressPct(65);
 
     const formData = new FormData();
     formData.append("file", audioBlob, "audio.mp3");
-    formData.append("model", "whisper-1");
-    formData.append("response_format", "verbose_json");
-    formData.append("timestamp_granularities[]", "segment");
-    formData.append("timestamp_granularities[]", "word");
 
-    const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3001";
+    const res = await fetch(`${apiUrl}/transcribe`, {
       method: "POST",
-      headers: { Authorization: "Bearer " + OPENAI_KEY },
       body: formData,
     });
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Whisper API error " + res.status);
+      throw new Error(err?.error || "Transcription error " + res.status);
     }
 
     const data = await res.json();
