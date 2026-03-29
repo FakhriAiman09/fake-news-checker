@@ -1,12 +1,14 @@
+import TrustBadge from "./TrustBadge";
+
 const STATS = [
-  { filter: "ALL",          label: "Claims",     numClass: "text-slate-200 dark:text-slate-200" },
-  { filter: "TRUE",         label: "True",       numClass: "text-emerald-400" },
-  { filter: "FALSE",        label: "False",      numClass: "text-rose-400" },
-  { filter: "MISLEADING",   label: "Misleading", numClass: "text-amber-400" },
+  { filter: "ALL",          label: "Claims",       numClass: "text-slate-200" },
+  { filter: "TRUE",         label: "True",         numClass: "text-emerald-400" },
+  { filter: "FALSE",        label: "False",        numClass: "text-rose-400" },
+  { filter: "MISLEADING",   label: "Misleading",   numClass: "text-amber-400" },
   { filter: "UNVERIFIABLE", label: "Unverifiable", numClass: "text-slate-400" },
 ];
 
-export default function ResultsSummary({ counts, activeFilter, onFilter }) {
+export default function ResultsSummary({ counts, activeFilter, onFilter, pageTrust }) {
   const values = {
     ALL:          counts.total,
     TRUE:         counts.true,
@@ -17,6 +19,8 @@ export default function ResultsSummary({ counts, activeFilter, onFilter }) {
 
   return (
     <div className="mb-4">
+      <TrustBadge score={pageTrust} />
+
       <div className="flex gap-2 flex-wrap">
         {STATS.map(({ filter, label, numClass }) => (
           <button

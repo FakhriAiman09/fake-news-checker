@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { factCheck } from "../Api";
 import ClaimCard from "./ClaimCard";
+import TrustBadge from "./TrustBadge";
 
 // ---------------------------------------------------------------------------
 // These two functions are injected into the active tab via chrome.scripting.
@@ -70,6 +71,7 @@ export default function LiveCaption() {
   const [transcript, setTranscript] = useState("");
   const [interim,   setInterim]   = useState("");
   const [claims,    setClaims]    = useState(null);
+  const [pageTrust, setPageTrust] = useState(null);
   const [error,     setError]     = useState("");
   const [progLabel, setProgLabel] = useState("");
   const scrollRef = useRef(null);
@@ -155,8 +157,9 @@ export default function LiveCaption() {
     setError("");
 
     try {
-      const { claims: result } = await factCheck(text);
+      const { claims: result, pageTrust: trust } = await factCheck(text);
       setClaims(result);
+      setPageTrust(trust ?? null);
       setPhase("results");
     } catch (err) {
       setError(err.message);
@@ -169,6 +172,7 @@ export default function LiveCaption() {
     setTranscript("");
     setInterim("");
     setClaims(null);
+    setPageTrust(null);
     setError("");
     setProgLabel("");
     setPhase("idle");
@@ -179,20 +183,37 @@ export default function LiveCaption() {
 
   /* ── Results ──────────────────────────────────────── */
   if (phase === "results" && claims) {
+    const counts = {
+      total:        claims.length,
+      true:         claims.filter(c => (c.verdict||"").toUpperCase() === "TRUE").length,
+      false:        claims.filter(c => (c.verdict||"").toUpperCase() === "FALSE").length,
+      misleading:   claims.filter(c => (c.verdict||"").toUpperCase() === "MISLEADING").length,
+      unverifiable: claims.filter(c => !["TRUE","FALSE","MISLEADING"].includes((c.verdict||"").toUpperCase())).length,
+    };
+    const COUNT_STYLES = [
+      { key: "total", label: "Claims", cls: "text-slate-300" },
+      { key: "true",  label: "True",   cls: "text-emerald-400" },
+      { key: "false", label: "False",  cls: "text-rose-400" },
+      { key: "misleading",   label: "Misleading", cls: "text-amber-400" },
+      { key: "unverifiable", label: "Can't tell", cls: "text-slate-400" },
+    ];
+
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            {claims.length} claim{claims.length !== 1 ? "s" : ""} checked
-          </span>
-          <button
-            onClick={reset}
-            className="text-xs text-violet-500 hover:text-violet-400 transition-colors duration-150"
-          >
-            Start over
-          </button>
+        {/* Overall trust score */}
+        <TrustBadge score={pageTrust} compact />
+
+        {/* Claim counts */}
+        <div className="flex gap-1.5 flex-wrap">
+          {COUNT_STYLES.map(({ key, label, cls }) => (
+            <div key={key} className="flex flex-col items-center px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-center min-w-[52px]">
+              <span className={`text-base font-bold leading-none mb-0.5 ${cls}`}>{counts[key]}</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">{label}</span>
+            </div>
+          ))}
         </div>
 
+        {/* Transcript collapsible */}
         <details className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
           <summary className="px-4 py-2.5 cursor-pointer text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 transition-colors duration-150 select-none">
             Transcript · {wordCount} words
@@ -205,6 +226,13 @@ export default function LiveCaption() {
         <div className="flex flex-col gap-3">
           {claims.map((c, i) => <ClaimCard key={i} claim={c} />)}
         </div>
+
+        <button
+          onClick={reset}
+          className="py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
+        >
+          Start over
+        </button>
       </div>
     );
   }

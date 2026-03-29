@@ -45,6 +45,7 @@ export default function App() {
   const [progLabel,   setProgLabel]   = useState("");
   const [claims,      setClaims]      = useState(null);
   const [fromCache,   setFromCache]   = useState(false);
+  const [pageTrust,   setPageTrust]   = useState(null);
   const [error,       setError]       = useState("");
   const [filter,      setFilter]      = useState("ALL");
 
@@ -93,19 +94,20 @@ export default function App() {
 
     try {
       prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");
-      const { claims: result, fromCache: cached } = await factCheck(transcript, videoId, {
+      const { claims: result, fromCache: cached, pageTrust: trust } = await factCheck(transcript, videoId, {
         snippets,
         sourceLanguage,
         sourceLanguageName,
       });
 
-      console.log("[analyze] Done — fromCache:", cached, "claims:", result.length);
+      console.log("[analyze] Done — fromCache:", cached, "claims:", result.length, "pageTrust:", trust);
 
       prog(100, cached ? "Loaded from cache!" : "Done!");
       setTimeout(() => {
         setLoading(false);
         setClaims(result);
         setFromCache(cached);
+        setPageTrust(trust ?? null);
       }, 300);
     } catch (err) {
       console.error("[analyze] Error:", err);
@@ -192,6 +194,7 @@ export default function App() {
                     counts={counts}
                     activeFilter={filter}
                     onFilter={setFilter}
+                    pageTrust={pageTrust}
                   />
 
                   {fromCache && (

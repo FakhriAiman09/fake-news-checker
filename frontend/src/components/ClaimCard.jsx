@@ -64,7 +64,7 @@ export default function ClaimCard({ claim, videoId }) {
 
         {(claim.sources || []).length === 0 && (
           <div className="text-xs text-amber-500/90 dark:text-amber-400/90">
-            Confidence reduced because no credible source was found.
+            Confidence reduced — no credible source found.
           </div>
         )}
 
@@ -79,6 +79,7 @@ export default function ClaimCard({ claim, videoId }) {
           </a>
         )}
 
+        {/* OpenAI sources */}
         {(claim.sources || []).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {(claim.sources || []).map((source, i) => {
@@ -101,6 +102,31 @@ export default function ClaimCard({ claim, videoId }) {
                 </span>
               );
             })}
+          </div>
+        )}
+
+        {/* Google Fact Check sources */}
+        {(claim.googleSources || []).length > 0 && (
+          <div className="mt-1">
+            <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest block mb-1.5">
+              Fact-checkers
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(claim.googleSources || []).map((source, i) => (
+                <a
+                  key={i}
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex flex-col px-2.5 py-1.5 rounded-lg text-[11px] bg-violet-500/8 dark:bg-violet-500/10 text-violet-500 dark:text-violet-400 hover:bg-violet-500/15 border border-violet-500/20 transition-colors duration-150 max-w-[220px]"
+                >
+                  <span className="font-semibold truncate">{source.name}</span>
+                  {source.rating && (
+                    <span className="text-[10px] text-violet-400/70 dark:text-violet-500/70 truncate">{source.rating}</span>
+                  )}
+                </a>
+              ))}
+            </div>
           </div>
         )}
       </div>

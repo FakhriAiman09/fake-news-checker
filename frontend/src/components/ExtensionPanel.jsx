@@ -2,37 +2,155 @@ import { useState } from "react";
 import { grabTextFromPage } from "../pageGrabber";
 import { factCheck } from "../Api";
 import ClaimCard from "./ClaimCard";
+import TrustBadge from "./TrustBadge";
 import ExtensionImageCheck from "./ExtensionImageCheck";
 import LiveCaption from "./LiveCaption";
 
-/* ── Verdict helpers ─────────────────────────────────── */
-const VERDICT_META = {
-  TRUE:         { label: "Mostly Accurate",    tagClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", bannerClass: "bg-emerald-500/5 border-emerald-500/20" },
-  FALSE:        { label: "Likely False",        tagClass: "bg-rose-500/10 text-rose-400 border-rose-500/25",         bannerClass: "bg-rose-500/5 border-rose-500/20" },
-  MISLEADING:   { label: "Possibly Misleading", tagClass: "bg-amber-400/10 text-amber-400 border-amber-400/25",      bannerClass: "bg-amber-400/5 border-amber-400/20" },
-  UNVERIFIABLE: { label: "Cannot Be Verified",  tagClass: "bg-slate-500/10 text-slate-400 border-slate-500/25",      bannerClass: "bg-slate-500/5 border-slate-500/20" },
-};
+/* ── Shared claim-count pills ────────────────────────── */
+const COUNT_STATS = [
+  { key: "total",        label: "Claims",       cls: "text-slate-300" },
+  { key: "true",         label: "True",         cls: "text-emerald-400" },
+  { key: "false",        label: "False",        cls: "text-rose-400" },
+  { key: "misleading",   label: "Misleading",   cls: "text-amber-400" },
+  { key: "unverifiable", label: "Can't tell",   cls: "text-slate-400" },
+];
 
-function computeSummary(claims) {
-  const counts = { TRUE: 0, FALSE: 0, MISLEADING: 0, UNVERIFIABLE: 0 };
-  let totalConf = 0;
-  claims.forEach((c) => {
-    const v = (c.verdict || "UNVERIFIABLE").toUpperCase();
-    if (v in counts) counts[v]++;
-    totalConf += c.confidence ?? 70;
-  });
-  const avgConf = Math.round(totalConf / claims.length);
-  const dominant = ["FALSE", "MISLEADING", "UNVERIFIABLE", "TRUE"].find((v) => counts[v] > 0) || "UNVERIFIABLE";
-  return { counts, avgConf, dominant };
+function countClaims(claims) {
+  return {
+    total:        claims.length,
+    true:         claims.filter(c => (c.verdict || "").toUpperCase() === "TRUE").length,
+    false:        claims.filter(c => (c.verdict || "").toUpperCase() === "FALSE").length,
+    misleading:   claims.filter(c => (c.verdict || "").toUpperCase() === "MISLEADING").length,
+    unverifiable: claims.filter(c => !["TRUE","FALSE","MISLEADING"].includes((c.verdict||"").toUpperCase())).length,
+  };
 }
 
-function getFindings(counts) {
-  const chips = [];
-  if (counts.FALSE > 0)        chips.push({ text: `${counts.FALSE} false claim${counts.FALSE > 1 ? "s" : ""}`,                  tagClass: "bg-rose-500/10 text-rose-400 border-rose-500/25" });
-  if (counts.MISLEADING > 0)   chips.push({ text: `${counts.MISLEADING} misleading statement${counts.MISLEADING > 1 ? "s" : ""}`, tagClass: "bg-amber-400/10 text-amber-400 border-amber-400/25" });
-  if (counts.UNVERIFIABLE > 0) chips.push({ text: `${counts.UNVERIFIABLE} unverifiable`,                                          tagClass: "bg-slate-500/10 text-slate-400 border-slate-500/25" });
-  if (counts.TRUE > 0)         chips.push({ text: `${counts.TRUE} accurate`,                                                      tagClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25" });
-  return chips;
+function CountRow({ counts }) {
+  return (
+    <div className="flex gap-1.5 flex-wrap mb-3">
+      {COUNT_STATS.map(({ key, label, cls }) => (
+        <div
+          key={key}
+          className="flex flex-col items-center px-3 py-2 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-center min-w-[52px]"
+        >
+          <span className={`text-base font-bold leading-none mb-0.5 ${cls}`}>{counts[key]}</span>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ── Shared empty / loading / error states ───────────── */
+function LoadingState({ label }) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-10">
+      <div className="spinner" />
+      <span className="text-sm text-slate-500 dark:text-slate-400">{label}</span>
+    </div>
+  );
+}
+
+function ErrorState({ error, onRetry, retryLabel = "Try Again" }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 rounded-xl p-4 text-sm">
+        {error}
+      </div>
+      <button
+        className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
+        onClick={onRetry}
+      >
+        {retryLabel}
+      </button>
+    </div>
+  );
+}
+
+/* ── Page fact-check panel ───────────────────────────── */
+function PagePanel() {
+  const [phase,     setPhase]     = useState("idle");
+  const [claims,    setClaims]    = useState(null);
+  const [pageTrust, setPageTrust] = useState(null);
+  const [error,     setError]     = useState("");
+  const [loadLabel, setLoadLabel] = useState("");
+
+  async function handleAnalyze() {
+    setPhase("loading");
+    setError("");
+    setClaims(null);
+    setPageTrust(null);
+    try {
+      setLoadLabel("Extracting page text...");
+      const text = await grabTextFromPage();
+      setLoadLabel("Checking claims with AI + fact-checkers...");
+      const { claims: result, pageTrust: trust } = await factCheck(text);
+      setClaims(result);
+      setPageTrust(trust ?? null);
+      setPhase("results");
+    } catch (err) {
+      setError(err.message);
+      setPhase("error");
+    }
+  }
+
+  function handleReset() {
+    setPhase("idle");
+    setClaims(null);
+    setPageTrust(null);
+    setError("");
+  }
+
+  if (phase === "idle") {
+    return (
+      <div className="flex flex-col items-center gap-4 py-8 text-center">
+        <div className="w-11 h-11 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+          <svg className="w-5 h-5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-slate-800 dark:text-white mb-1">Fact-check this page</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[220px] mx-auto leading-relaxed">
+            Extracts visible text and checks every claim with AI and independent fact-checkers.
+          </p>
+        </div>
+        <button
+          className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-900/20 active:scale-95 transition-all duration-150"
+          onClick={handleAnalyze}
+        >
+          Analyze Page
+        </button>
+      </div>
+    );
+  }
+
+  if (phase === "loading") return <LoadingState label={loadLabel} />;
+  if (phase === "error")   return <ErrorState error={error} onRetry={handleReset} />;
+
+  const counts = countClaims(claims);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Overall trust score */}
+      <TrustBadge score={pageTrust} compact />
+
+      {/* Claim counts */}
+      <CountRow counts={counts} />
+
+      {/* Claim cards */}
+      <div className="flex flex-col gap-3">
+        {claims.map((c, i) => <ClaimCard key={i} claim={c} />)}
+      </div>
+
+      <button
+        className="py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
+        onClick={handleReset}
+      >
+        Analyze Another Page
+      </button>
+    </div>
+  );
 }
 
 /* ── Tab definitions ─────────────────────────────────── */
@@ -69,126 +187,6 @@ const TABS = [
     ),
   },
 ];
-
-/* ── Page fact-check sub-panel ───────────────────────── */
-function PagePanel() {
-  const [phase,     setPhase]     = useState("idle");
-  const [claims,    setClaims]    = useState(null);
-  const [error,     setError]     = useState("");
-  const [loadLabel, setLoadLabel] = useState("");
-
-  async function handleAnalyze() {
-    setPhase("loading");
-    setError("");
-    setClaims(null);
-    try {
-      setLoadLabel("Extracting page text...");
-      const text = await grabTextFromPage();
-      setLoadLabel("Analyzing claims...");
-      const { claims: result } = await factCheck(text);
-      setClaims(result);
-      setPhase("results");
-    } catch (err) {
-      setError(err.message);
-      setPhase("error");
-    }
-  }
-
-  function handleReset() {
-    setPhase("idle");
-    setClaims(null);
-    setError("");
-  }
-
-  if (phase === "idle") {
-    return (
-      <div className="flex flex-col items-center gap-4 py-8 text-center">
-        <div className="w-11 h-11 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
-          <svg className="w-5 h-5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-slate-800 dark:text-white mb-1">Fact-check this page</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[220px] mx-auto leading-relaxed">
-            Extracts visible text and checks for false, misleading, or unverifiable claims.
-          </p>
-        </div>
-        <button
-          className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-900/20 active:scale-95 transition-all duration-150"
-          onClick={handleAnalyze}
-        >
-          Analyze Page
-        </button>
-      </div>
-    );
-  }
-
-  if (phase === "loading") {
-    return (
-      <div className="flex flex-col items-center gap-3 py-10">
-        <div className="spinner" />
-        <span className="text-sm text-slate-500 dark:text-slate-400">{loadLabel}</span>
-      </div>
-    );
-  }
-
-  if (phase === "error") {
-    return (
-      <div className="flex flex-col gap-3">
-        <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 rounded-xl p-4 text-sm">
-          {error}
-        </div>
-        <button
-          className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
-          onClick={handleReset}
-        >
-          Try Again
-        </button>
-      </div>
-    );
-  }
-
-  // Results
-  const summary  = computeSummary(claims);
-  const meta     = VERDICT_META[summary.dominant];
-  const findings = getFindings(summary.counts);
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className={`border rounded-xl p-4 ${meta.bannerClass}`}>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${meta.tagClass}`}>
-            {meta.label}
-          </span>
-          <span className="text-xs text-slate-400 dark:text-slate-500 ml-auto">
-            avg. {summary.avgConf}% confidence
-          </span>
-        </div>
-        {findings.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {findings.map((f, i) => (
-              <span key={i} className={`text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${f.tagClass}`}>
-                {f.text}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        {claims.map((c, i) => <ClaimCard key={i} claim={c} />)}
-      </div>
-
-      <button
-        className="py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 active:scale-95 transition-all duration-150"
-        onClick={handleReset}
-      >
-        Analyze Another Page
-      </button>
-    </div>
-  );
-}
 
 /* ── Main panel ──────────────────────────────────────── */
 export default function ExtensionPanel() {

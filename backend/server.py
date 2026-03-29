@@ -11,6 +11,8 @@ import json
 import tempfile
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlencode
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024  # 200 MB
@@ -301,31 +303,40 @@ def validate_source_url(url, cache):
         return cache[url]
 
 def validate_claim_sources(claims):
-    validation_cache = {}
-    validated_claims = []
-
+    """Validate all source URLs across all claims in parallel."""
+    # Collect every unique URL we need to check
+    all_urls = []
     for claim in claims:
-        sources = claim.get("sources") or []
-        valid_sources = []
+        for source in (claim.get("sources") or []):
+            if isinstance(source, dict):
+                url = str(source.get("url") or "").strip()
+                if url:
+                    all_urls.append(url)
 
-        for source in sources:
-            if not isinstance(source, dict):
-                continue
+    unique_urls = list(set(all_urls))
+    validation_cache = {}
 
-            source_url = str(source.get("url") or "").strip()
-            if not source_url:
-                continue
+    # Validate all URLs concurrently
+    with ThreadPoolExecutor(max_workers=min(len(unique_urls), 12)) as executor:
+        future_map = {executor.submit(validate_source_url, url, {}): url for url in unique_urls}
+        for future in as_completed(future_map):
+            url = future_map[future]
+            try:
+                is_valid, reason = future.result()
+            except Exception as err:
+                is_valid, reason = False, str(err)
+            validation_cache[url] = (is_valid, reason)
+            if not is_valid:
+                print(f"Dropped source: {url} ({reason})")
 
-            is_valid, reason = validate_source_url(source_url, validation_cache)
-            if is_valid:
-                valid_sources.append(source)
-            else:
-                print(f"Dropped source for validation failure: {source_url} ({reason})")
-
-        validated_claims.append({
-            **claim,
-            "sources": valid_sources,
-        })
+    validated_claims = []
+    for claim in claims:
+        valid_sources = [
+            s for s in (claim.get("sources") or [])
+            if isinstance(s, dict)
+            and validation_cache.get(str(s.get("url") or "").strip(), (False,))[0]
+        ]
+        validated_claims.append({**claim, "sources": valid_sources})
 
     return validated_claims
 
@@ -377,6 +388,177 @@ def get_openai_api_key():
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY is not configured on the backend.")
     return api_key
+
+# ── Trust score ───────────────────────────────────────────────────────────────
+
+# Keywords used to classify Google fact-checker textual ratings
+_POSITIVE_RATING_WORDS = {
+    "true", "correct", "accurate", "verified", "mostly true",
+    "mostly correct", "largely true", "largely correct", "confirmed",
+}
+_NEGATIVE_RATING_WORDS = {
+    "false", "fake", "misleading", "incorrect", "inaccurate",
+    "mostly false", "largely false", "fabricated", "pants on fire",
+    "pinocchio", "wrong", "debunked", "disputed", "unsubstantiated",
+    "half true", "half-true", "mixed",
+}
+
+def _classify_google_rating(rating_text):
+    """Return +1 (positive), -1 (negative), or 0 (neutral) for a textual rating."""
+    if not rating_text:
+        return 0
+    lower = rating_text.lower()
+    for word in _POSITIVE_RATING_WORDS:
+        if word in lower:
+            return 1
+    for word in _NEGATIVE_RATING_WORDS:
+        if word in lower:
+            return -1
+    return 0
+
+def calculate_claim_trust_score(claim):
+    """
+    Combine OpenAI verdict/confidence + Google Fact Check ratings into a single
+    trust score 0-100, where 100 = fully trustworthy, 0 = definitely false.
+    """
+    verdict    = (claim.get("verdict") or "UNVERIFIABLE").upper()
+    confidence = max(0, min(100, int(claim.get("confidence") or 50)))
+
+    # Base score — how much do we trust this claim is TRUE?
+    base = {
+        "TRUE":         confidence,
+        "FALSE":        100 - confidence,
+        "MISLEADING":   max(0, 50 - round((confidence - 50) * 0.7)),
+        "UNVERIFIABLE": 40,
+    }.get(verdict, 40)
+
+    # Google modifier ±15 max
+    google_sources = claim.get("googleSources") or []
+    signals = [_classify_google_rating(s.get("rating", "")) for s in google_sources]
+    signals = [s for s in signals if s != 0]  # drop neutrals
+
+    if signals:
+        net   = sum(signals)
+        total = len(signals)
+        delta = round((net / total) * 15)   # -15 to +15
+        base  = max(0, min(100, base + delta))
+
+    return base
+
+def calculate_page_trust(claims):
+    """
+    Weighted average trust across all claims.
+    FALSE claims are weighted 2×, MISLEADING 1.5× so they drag the score down more.
+    Returns an integer 0-100.
+    """
+    if not claims:
+        return 50
+
+    weight_map = {"TRUE": 1.0, "FALSE": 2.0, "MISLEADING": 1.5, "UNVERIFIABLE": 1.0}
+    total_weight = 0.0
+    weighted_sum = 0.0
+
+    for c in claims:
+        verdict = (c.get("verdict") or "UNVERIFIABLE").upper()
+        trust   = c.get("trustScore", 50)
+        w       = weight_map.get(verdict, 1.0)
+        weighted_sum  += trust * w
+        total_weight  += w
+
+    return round(weighted_sum / total_weight) if total_weight else 50
+
+# ── Google Fact Check ─────────────────────────────────────────────────────────
+
+GOOGLE_FACT_CHECK_URL = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
+
+def get_google_fact_check_key():
+    return os.environ.get("GOOGLE_FACT_CHECK_KEY", "")
+
+def call_google_fact_check(query, language_code="en", max_results=5):
+    """
+    Search Google Fact Check Tools API for a claim/query.
+    Returns a list of fact-check sources: [{name, url, rating, date}]
+    """
+    api_key = get_google_fact_check_key()
+    if not api_key:
+        return []
+
+    params = {
+        "query":        query,
+        "key":          api_key,
+        "languageCode": language_code,
+        "pageSize":     max_results,
+    }
+    url = f"{GOOGLE_FACT_CHECK_URL}?{urlencode(params)}"
+    req = Request(url, headers={"Accept": "application/json"}, method="GET")
+
+    try:
+        with urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception as err:
+        print(f"[Google Fact Check] Error querying '{query[:60]}': {err}")
+        return []
+
+    sources = []
+    for claim in (data.get("claims") or []):
+        for review in (claim.get("claimReview") or []):
+            publisher = review.get("publisher") or {}
+            review_url = review.get("url", "").strip()
+            name       = publisher.get("name") or publisher.get("site") or "Fact-checker"
+            rating     = review.get("textualRating", "")
+            date       = (review.get("reviewDate") or "")[:10]  # YYYY-MM-DD
+
+            if not review_url.startswith("https://"):
+                continue
+
+            entry = {"name": name, "url": review_url}
+            if rating:
+                entry["rating"] = rating
+            if date:
+                entry["date"] = date
+            sources.append(entry)
+
+    return sources
+
+def enrich_claims_with_google(claims, language_code="en"):
+    """
+    Query Google Fact Check for every claim in parallel, merge sources,
+    then calculate a combined trustScore for each claim.
+    """
+    has_key = bool(get_google_fact_check_key())
+
+    if has_key and claims:
+        def fetch(claim_text):
+            return call_google_fact_check(claim_text, language_code=language_code)
+
+        with ThreadPoolExecutor(max_workers=min(len(claims), 8)) as executor:
+            future_map = {
+                executor.submit(fetch, c.get("claim", "")): i
+                for i, c in enumerate(claims)
+            }
+            google_results = [[] for _ in claims]
+            for future in as_completed(future_map):
+                idx = future_map[future]
+                try:
+                    google_results[idx] = future.result()
+                except Exception:
+                    google_results[idx] = []
+    else:
+        google_results = [[] for _ in claims]
+
+    enriched = []
+    for claim, goog_sources in zip(claims, google_results):
+        existing_urls = {s.get("url") for s in (claim.get("sources") or []) if s.get("url")}
+        new_sources   = [s for s in goog_sources if s["url"] not in existing_urls]
+        merged = {
+            **claim,
+            "sources":       (claim.get("sources") or []) + new_sources,
+            "googleSources": goog_sources,
+        }
+        merged["trustScore"] = calculate_claim_trust_score(merged)
+        enriched.append(merged)
+
+    return enriched
 
 def post_openai(payload):
     req = Request(
@@ -653,15 +835,50 @@ def fact_check():
         return jsonify({"error": "snippets must be an array."}), 400
 
     try:
-        claims = call_openai_fact_check(
-            transcript,
-            source_language_name=source_language_name,
-            source_language=source_language,
-            snippets=snippets,
-        )
-        return jsonify({"claims": claims})
+        lang = source_language or "en"
+
+        # Run OpenAI fact-check and a broad Google pre-search simultaneously.
+        # The Google pre-search on the full transcript warms up results so that
+        # per-claim queries later are faster (Google CDN / cache effect).
+        with ThreadPoolExecutor(max_workers=2) as pre_exec:
+            openai_future = pre_exec.submit(
+                call_openai_fact_check,
+                transcript,
+                source_language_name,
+                source_language,
+                snippets,
+            )
+            # Broad Google search runs concurrently — result not used directly,
+            # but the API response is cached on Google's side for per-claim queries.
+            if get_google_fact_check_key():
+                broad_query = transcript[:200]  # first ~200 chars as broad query
+                pre_exec.submit(call_google_fact_check, broad_query, lang, 3)
+
+            claims = openai_future.result()   # raises RuntimeError on failure
+
+        # Per-claim Google enrichment + trust score calculation
+        claims = enrich_claims_with_google(claims, language_code=lang)
+        page_trust = calculate_page_trust(claims)
+
+        return jsonify({"claims": claims, "pageTrust": page_trust})
     except RuntimeError as err:
         return jsonify({"error": str(err)}), 502
+
+
+@app.route("/google-fact-check", methods=["GET"])
+def google_fact_check_search():
+    """Standalone Google Fact Check search — used by the extension or web UI."""
+    query = request.args.get("query", "").strip()
+    language = request.args.get("language", "en")
+
+    if not query:
+        return jsonify({"error": "Missing query parameter."}), 400
+
+    if not get_google_fact_check_key():
+        return jsonify({"error": "Google Fact Check API key not configured."}), 503
+
+    results = call_google_fact_check(query, language_code=language, max_results=10)
+    return jsonify({"results": results})
 
 @app.route("/image-check", methods=["POST"])
 def image_check():

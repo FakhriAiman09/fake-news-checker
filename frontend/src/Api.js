@@ -31,11 +31,21 @@ function normalizeClaim(claim, snippets = []) {
     ? Math.max(0, baseConfidence - 30)
     : baseConfidence;
 
+  // Preserve googleSources as-is (already validated server-side)
+  const googleSources = Array.isArray(claim.googleSources) ? claim.googleSources : [];
+
+  // Trust score: use server value if present, otherwise derive from confidence
+  const trustScore = Number.isFinite(claim.trustScore)
+    ? claim.trustScore
+    : adjustedConfidence;
+
   const safeClaim = {
     ...claim,
     verdict: (claim.verdict || "UNVERIFIABLE").toUpperCase(),
     confidence: adjustedConfidence,
+    trustScore,
     sources,
+    googleSources,
   };
 
   if (!snippets.length) {
@@ -144,7 +154,7 @@ async function callFactCheckBackend(
     throw new Error("Fact-check API returned invalid claims.");
   }
 
-  return data.claims;
+  return { claims: data.claims, pageTrust: data.pageTrust ?? null };
 }
 
 export async function checkImageForAI(base64Image, mimeType = "image/jpeg") {
@@ -185,7 +195,7 @@ export async function factCheck(transcript, videoId = null, options = {}) {
     console.log("[factCheck] No videoId — skipping cache check");
   }
 
-  const claims = await callFactCheckBackend(
+  const { claims, pageTrust } = await callFactCheckBackend(
     transcript,
     options.sourceLanguageName ?? null,
     options.sourceLanguage ?? null,
@@ -193,7 +203,7 @@ export async function factCheck(transcript, videoId = null, options = {}) {
   );
   const normalizedClaims = claims.map((claim) => normalizeClaim(claim, snippets));
   console.log("[fact-check normalized claims]", normalizedClaims);
-  console.log("[factCheck] GPT returned", normalizedClaims.length, "claims");
+  console.log("[factCheck] GPT returned", normalizedClaims.length, "claims, pageTrust:", pageTrust);
 
   if (videoId) {
     await saveResults(videoId, normalizedClaims);
@@ -201,5 +211,5 @@ export async function factCheck(transcript, videoId = null, options = {}) {
     console.log("[factCheck] No videoId — skipping save");
   }
 
-  return { claims: normalizedClaims, fromCache: false };
+  return { claims: normalizedClaims, fromCache: false, pageTrust };
 }
