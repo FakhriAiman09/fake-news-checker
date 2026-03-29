@@ -4,6 +4,9 @@ const SYSTEM_PROMPT = `You are a professional fact-checker. Given a social media
 1. Extract every specific, checkable factual claim (skip opinions and feelings)
 2. For each claim, assess whether it is TRUE, FALSE, MISLEADING, or UNVERIFIABLE based on your knowledge
 3. Return ONLY a valid JSON array — no markdown, no backticks, no extra text
+4. The transcript may be in any language. Analyze the claims in the original language, but write the output in English.
+5. Keep the JSON keys exactly as specified below, in English.
+6. Keep "verdict" exactly one of: "TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"
 
 Each object must have:
 - "claim": the claim exactly as stated
@@ -32,9 +35,13 @@ async function saveResults(videoId, claims) {
   console.log("[save] Save response:", data);
 }
 
-async function callGPT(transcript) {
+async function callGPT(transcript, sourceLanguageName = null, sourceLanguage = null) {
   console.log("[gpt] Calling GPT-4o mini...");
   if (!API_KEY) throw new Error("No API key found. Check your .env file.");
+
+  const languageContext = sourceLanguageName || sourceLanguage
+    ? `Source transcript language: ${sourceLanguageName || "Unknown"}${sourceLanguage ? ` (${sourceLanguage})` : ""}\n\n`
+    : "";
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -47,7 +54,7 @@ async function callGPT(transcript) {
       temperature: 0.2,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user",   content: `Fact-check this transcript:\n\n${transcript}` },
+        { role: "user",   content: `Fact-check this transcript.\n\n${languageContext}${transcript}` },
       ],
     }),
   });
@@ -71,7 +78,7 @@ async function callGPT(transcript) {
   }
 }
 
-export async function factCheck(transcript, videoId = null) {
+export async function factCheck(transcript, videoId = null, options = {}) {
   console.log("[factCheck] Called with videoId:", videoId);
 
   if (videoId) {
@@ -85,7 +92,11 @@ export async function factCheck(transcript, videoId = null) {
     console.log("[factCheck] No videoId — skipping cache check");
   }
 
-  const claims = await callGPT(transcript);
+  const claims = await callGPT(
+    transcript,
+    options.sourceLanguageName ?? null,
+    options.sourceLanguage ?? null
+  );
   console.log("[factCheck] GPT returned", claims.length, "claims");
 
   if (videoId) {

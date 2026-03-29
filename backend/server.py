@@ -25,6 +25,21 @@ def get_video_id(url):
     except:
         return None
 
+
+def choose_transcript(transcript_list):
+    transcripts = list(transcript_list)
+    if not transcripts:
+        return None
+
+    def score(transcript):
+        return (
+            0 if transcript.language_code == "en" else 1,
+            0 if not transcript.is_generated else 1,
+            transcript.language.lower(),
+        )
+
+    return sorted(transcripts, key=score)[0]
+
 @app.route("/transcript")
 def transcript():
     url = request.args.get("url")
@@ -37,9 +52,20 @@ def transcript():
 
     try:
         ytt = YouTubeTranscriptApi()
-        fetched = ytt.fetch(video_id)
+        transcript_list = ytt.list(video_id)
+        selected = choose_transcript(transcript_list)
+        if not selected:
+            return jsonify({"error": "No captions available for this video."}), 404
+
+        fetched = selected.fetch()
         text = " ".join(snippet.text for snippet in fetched)
-        return jsonify({"transcript": text, "videoId": video_id})
+        return jsonify({
+            "transcript": text,
+            "videoId": video_id,
+            "sourceLanguage": selected.language_code,
+            "sourceLanguageName": selected.language,
+            "isGenerated": selected.is_generated,
+        })
 
     except Exception as e:
         msg = str(e)
