@@ -116,9 +116,10 @@ export default function App() {
 
   const counts = claims && {
     total: claims.length,
-    true:  claims.filter(c => c.verdict === "TRUE").length,
-    false: claims.filter(c => c.verdict === "FALSE").length,
-    other: claims.filter(c => !["TRUE", "FALSE"].includes(c.verdict)).length,
+    true: claims.filter(c => (c.verdict || "UNVERIFIABLE").toUpperCase() === "TRUE").length,
+    false: claims.filter(c => (c.verdict || "UNVERIFIABLE").toUpperCase() === "FALSE").length,
+    misleading: claims.filter(c => (c.verdict || "UNVERIFIABLE").toUpperCase() === "MISLEADING").length,
+    unverifiable: claims.filter(c => (c.verdict || "UNVERIFIABLE").toUpperCase() === "UNVERIFIABLE").length,
   };
 
   const visibleClaims = claims
