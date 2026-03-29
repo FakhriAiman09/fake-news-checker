@@ -1,4 +1,4 @@
-export default function Header() {
+export default function Header({ theme, onToggleTheme }) {
   return (
     <header className="header">
       <div className="logo-mark">✓</div>
@@ -8,6 +8,13 @@ export default function Header() {
         <div className="status-dot" />
         OpenAI
       </div>
+      <button
+        className="theme-toggle"
+        onClick={onToggleTheme}
+        title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      >
+        {theme === "dark" ? "☀️" : "🌙"}
+      </button>
     </header>
   );
 }

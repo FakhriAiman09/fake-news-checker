@@ -43,3 +43,5 @@ def transcript():
 if __name__ == "__main__":
     print("✅ Python backend running at http://localhost:3001")
     app.run(port=3001, debug=True)
+
+    

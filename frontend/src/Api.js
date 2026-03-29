@@ -12,7 +12,28 @@ Each object must have:
 - "explanation": 1-2 concise sentences explaining your verdict
 - "sources": array of 1-3 credible source names you would cite (e.g. "CDC.gov", "Reuters", "NASA.gov")`;
 
-export async function factCheck(transcript) {
+async function getCached(videoId) {
+  console.log("[cache] Checking Firestore for videoId:", videoId);
+  const res = await fetch(`http://localhost:3001/results?videoId=${videoId}`);
+  const data = await res.json();
+  console.log("[cache] Response:", data);
+  if (data.cached) return data.data.claims;
+  return null;
+}
+
+async function saveResults(videoId, claims) {
+  console.log("[save] Saving to Firestore — videoId:", videoId, "claims:", claims);
+  const res = await fetch("http://localhost:3001/results", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ videoId, claims }),
+  });
+  const data = await res.json();
+  console.log("[save] Save response:", data);
+}
+
+async function callGPT(transcript) {
+  console.log("[gpt] Calling GPT-4o mini...");
   if (!API_KEY) throw new Error("No API key found. Check your .env file.");
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -38,6 +59,7 @@ export async function factCheck(transcript) {
 
   const data = await res.json();
   let raw = data.choices?.[0]?.message?.content || "";
+  console.log("[gpt] Raw response:", raw);
   raw = raw.replace(/```json|```/g, "").trim();
 
   try {
@@ -47,4 +69,30 @@ export async function factCheck(transcript) {
     if (match) return JSON.parse(match[0]);
     throw new Error("Could not parse response — try a shorter transcript.");
   }
+}
+
+export async function factCheck(transcript, videoId = null) {
+  console.log("[factCheck] Called with videoId:", videoId);
+
+  if (videoId) {
+    const cached = await getCached(videoId);
+    if (cached) {
+      console.log("[factCheck] Cache hit — skipping GPT");
+      return { claims: cached, fromCache: true };
+    }
+    console.log("[factCheck] No cache — calling GPT");
+  } else {
+    console.log("[factCheck] No videoId — skipping cache check");
+  }
+
+  const claims = await callGPT(transcript);
+  console.log("[factCheck] GPT returned", claims.length, "claims");
+
+  if (videoId) {
+    await saveResults(videoId, claims);
+  } else {
+    console.log("[factCheck] No videoId — skipping save");
+  }
+
+  return { claims, fromCache: false };
 }
