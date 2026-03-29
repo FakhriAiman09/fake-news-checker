@@ -10,6 +10,7 @@ from faster_whisper import WhisperModel
 import json
 import tempfile
 import os
+import re
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 200 * 1024 * 1024  # 200 MB
@@ -17,6 +18,43 @@ CORS(app, origins=["http://localhost:5173"])
 
 _whisper_model = None
 OPENAI_API_URL = "https://api.openai.com/v1/responses"
+SOURCE_FETCH_TIMEOUT_SECONDS = 6
+SOURCE_READ_LIMIT_BYTES = 20000
+SOURCE_VALIDATION_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.5",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+SOFT_ERROR_PATTERNS = [
+    "404",
+    "not found",
+    "page not found",
+    "content unavailable",
+    "article removed",
+    "page does not exist",
+    "this page does not exist",
+    "story is unavailable",
+    "article is unavailable",
+    "article is missing",
+    "content is missing",
+    "content no longer available",
+    "page isn't available",
+    "page is unavailable",
+]
+LOW_VALUE_URL_PATTERNS = [
+    "/search",
+    "/tag/",
+    "/tags/",
+    "/category/",
+    "/categories/",
+    "/archive",
+    "/archives",
+    "/login",
+    "/signin",
+]
 FACT_CHECK_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -32,11 +70,10 @@ FACT_CHECK_SCHEMA = {
                         "type": "string",
                         "enum": ["TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"],
                     },
-                    "confidence": {"type": "integer"},
+                    "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
                     "explanation": {"type": "string"},
                     "sources": {
                         "type": "array",
-                        "minItems": 1,
                         "maxItems": 3,
                         "items": {
                             "type": "object",
@@ -88,10 +125,14 @@ Given a social media video transcript:
 3. The transcript may be in any language. Analyze claims in the original language, but write explanations in English.
 4. Return only schema-valid JSON.
 5. Keep "verdict" exactly one of: "TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE".
-6. Each source must be a credible web result with a real HTTPS URL.
+6. "confidence" must be an integer from 0 to 100.
 7. Prefer primary sources and high-quality reporting.
-8. Do not put markdown links, bare URLs, citation parentheses, or source names inside "claim" or "explanation".
-9. Put all citations only inside the "sources" array."""
+8. Only include a source after opening the page and confirming it directly supports or refutes the claim.
+9. Do not cite pages that are missing, broken, empty, generic homepages, search pages, category pages, tag pages, login pages, or pages showing messages such as "not found" or "content unavailable".
+10. If you find credible sources, put them in "sources" using real HTTPS URLs.
+11. If you cannot find a credible source for a claim but can still assess it, keep the claim and return "sources": [].
+12. Do not put markdown links, bare URLs, citation parentheses, or source names inside "claim" or "explanation".
+13. Put all citations only inside the "sources" array."""
 SNIPPET_SYSTEM_PROMPT = f"""{BASE_SYSTEM_PROMPT}
 For each claim also include:
 - "primarySnippetIndex": the single best supporting transcript snippet index
@@ -165,6 +206,106 @@ def build_snippet_transcript(snippets):
         text = str(snippet.get("text") or "").strip()
         lines.append(f"[{index}] {text}")
     return "\n".join(lines)
+
+def strip_html_for_validation(content):
+    text = re.sub(r"(?is)<script[^>]*>.*?</script>", " ", content)
+    text = re.sub(r"(?is)<style[^>]*>.*?</style>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    return text.strip().lower()
+
+def validate_source_url(url, cache):
+    cached = cache.get(url)
+    if cached is not None:
+        return cached
+
+    parsed = urlparse(str(url or "").strip())
+    if parsed.scheme != "https":
+        cache[url] = (False, "non-https url")
+        return cache[url]
+
+    path_lower = (parsed.path or "").lower()
+    query_lower = (parsed.query or "").lower()
+    if any(pattern in path_lower for pattern in LOW_VALUE_URL_PATTERNS) or "search=" in query_lower:
+        cache[url] = (False, "low-value url pattern")
+        return cache[url]
+
+    req = Request(url, headers=SOURCE_VALIDATION_HEADERS, method="GET")
+
+    try:
+        with urlopen(req, timeout=SOURCE_FETCH_TIMEOUT_SECONDS) as response:
+            final_url = response.geturl()
+            status = getattr(response, "status", None) or response.getcode()
+            if status < 200 or status >= 300:
+                cache[url] = (False, f"http {status}")
+                return cache[url]
+
+            final_parsed = urlparse(final_url)
+            final_path_lower = (final_parsed.path or "").lower()
+            final_query_lower = (final_parsed.query or "").lower()
+            if any(pattern in final_path_lower for pattern in LOW_VALUE_URL_PATTERNS) or "search=" in final_query_lower:
+                cache[url] = (False, "redirected to low-value page")
+                return cache[url]
+
+            content_type = (response.headers.get("Content-Type") or "").lower()
+            if not any(token in content_type for token in ["text/html", "application/xhtml+xml", "text/plain"]):
+                cache[url] = (False, f"unsupported content-type {content_type or 'unknown'}")
+                return cache[url]
+
+            body = response.read(SOURCE_READ_LIMIT_BYTES).decode("utf-8", errors="ignore")
+            body_text = strip_html_for_validation(body)
+            title_match = re.search(r"(?is)<title[^>]*>(.*?)</title>", body)
+            title_text = strip_html_for_validation(title_match.group(1)) if title_match else ""
+            combined_text = f"{title_text} {body_text}".strip()
+
+            if any(pattern in combined_text for pattern in SOFT_ERROR_PATTERNS):
+                cache[url] = (False, "soft error page")
+                return cache[url]
+
+            if len(body_text) < 80:
+                cache[url] = (False, "insufficient page content")
+                return cache[url]
+
+            cache[url] = (True, "ok")
+            return cache[url]
+    except HTTPError as err:
+        cache[url] = (False, f"http {err.code}")
+        return cache[url]
+    except URLError as err:
+        cache[url] = (False, f"url error: {err.reason}")
+        return cache[url]
+    except Exception as err:
+        cache[url] = (False, f"validation error: {err}")
+        return cache[url]
+
+def validate_claim_sources(claims):
+    validation_cache = {}
+    validated_claims = []
+
+    for claim in claims:
+        sources = claim.get("sources") or []
+        valid_sources = []
+
+        for source in sources:
+            if not isinstance(source, dict):
+                continue
+
+            source_url = str(source.get("url") or "").strip()
+            if not source_url:
+                continue
+
+            is_valid, reason = validate_source_url(source_url, validation_cache)
+            if is_valid:
+                valid_sources.append(source)
+            else:
+                print(f"Dropped source for validation failure: {source_url} ({reason})")
+
+        validated_claims.append({
+            **claim,
+            "sources": valid_sources,
+        })
+
+    return validated_claims
 
 def extract_refusal(data):
     output = data.get("output") or []
@@ -296,7 +437,7 @@ def call_openai_fact_check(transcript, source_language_name=None, source_languag
     if not isinstance(claims, list):
         raise RuntimeError("OpenAI returned invalid claim data.")
 
-    return claims
+    return validate_claim_sources(claims)
 
 def call_openai_image_check(base64_image, mime_type):
     payload = {

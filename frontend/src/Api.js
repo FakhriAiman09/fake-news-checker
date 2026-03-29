@@ -1,5 +1,5 @@
 const BASE_URL = import.meta.env.VITE_API_URL;
-const CACHE_SCHEMA_VERSION = 2;
+const CACHE_SCHEMA_VERSION = 3;
 
 const BASE_CLAIM_PROPERTIES = {
   claim: { type: "string" },
@@ -7,11 +7,10 @@ const BASE_CLAIM_PROPERTIES = {
     type: "string",
     enum: ["TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"],
   },
-  confidence: { type: "integer" },
+  confidence: { type: "integer", minimum: 0, maximum: 100 },
   explanation: { type: "string" },
   sources: {
     type: "array",
-    minItems: 1,
     maxItems: 3,
     items: {
       type: "object",
@@ -52,10 +51,17 @@ function hasValidClaims(claims) {
 }
 
 function normalizeClaim(claim, snippets = []) {
+  const sources = sanitizeSources(claim.sources);
+  const baseConfidence = Number.isFinite(claim.confidence) ? claim.confidence : 70;
+  const adjustedConfidence = sources.length === 0
+    ? Math.max(0, baseConfidence - 30)
+    : baseConfidence;
+
   const safeClaim = {
     ...claim,
     verdict: (claim.verdict || "UNVERIFIABLE").toUpperCase(),
-    sources: sanitizeSources(claim.sources),
+    confidence: adjustedConfidence,
+    sources,
   };
 
   if (!snippets.length) {
@@ -241,6 +247,7 @@ async function callFactCheckBackend(
   });
 
   const data = await readJsonResponse(res);
+  console.log("[fact-check raw claims]", data?.claims);
   if (!res.ok) {
     throw new Error(data?.error || `Fact-check API error ${res.status}`);
   }
@@ -297,6 +304,7 @@ export async function factCheck(transcript, videoId = null, options = {}) {
     snippets
   );
   const normalizedClaims = claims.map((claim) => normalizeClaim(claim, snippets));
+  console.log("[fact-check normalized claims]", normalizedClaims);
   console.log("[factCheck] GPT returned", normalizedClaims.length, "claims");
 
   if (videoId) {

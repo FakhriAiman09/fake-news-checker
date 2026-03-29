@@ -62,6 +62,12 @@ export default function ClaimCard({ claim, videoId }) {
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 w-9 text-right">{confidence}%</span>
         </div>
 
+        {(claim.sources || []).length === 0 && (
+          <div className="text-xs text-amber-500/90 dark:text-amber-400/90">
+            Confidence reduced because no credible source was found.
+          </div>
+        )}
+
         {timestampUrl && timestampLabel && (
           <a
             className="text-xs text-violet-500 hover:text-violet-400 transition-colors duration-150 w-fit"

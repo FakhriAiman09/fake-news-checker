@@ -429,7 +429,7 @@ export default function TikTokChecker() {
               <UploadIcon />
             </div>
             <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
-              Drop TikTok video here or click to upload
+              Drop a video here or click to upload
             </span>
             <span className="text-xs text-slate-400 dark:text-slate-600">
               MP4, MOV, WEBM · audio extracted in-browser via ffmpeg.wasm
