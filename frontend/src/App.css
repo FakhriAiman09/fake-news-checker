@@ -617,42 +617,52 @@ textarea::placeholder { color: rgba(var(--text-raw), 0.30); }
   padding: 3px 9px;
 }
 
-/* ── Mode tabs (segmented control) ──────────────────── */
+/* ── Mode tabs ───────────────────────────────────────── */
 .mode-tabs {
-  display: inline-flex;
-  background: var(--surface-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 3px;
-  margin-bottom: 20px;
-  gap: 2px;
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0;
+  gap: 0;
 }
 
 .mode-tab {
   background: transparent;
-  border: none;
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   color: var(--muted);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
-  padding: 7px 18px;
+  padding: 9px 20px;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
   letter-spacing: 0.3px;
   white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: -1px;
 }
 .mode-tab:hover:not(.mode-tab--active) {
   color: var(--text);
   background: var(--surface-hover);
+  border-color: var(--border);
 }
 .mode-tab--active {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(139,92,246,0.35);
+  background: var(--surface-input);
+  color: var(--accent);
+  border-color: var(--border);
+  border-bottom-color: var(--surface-input);
+}
+
+.mode-panel {
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  padding: 20px;
+  margin-bottom: 20px;
 }
 
 /* ── Image AI Detection ──────────────────────────────── */
