@@ -131,7 +131,7 @@ export default function App() {
     setFromCache(false);
     setFilter("ALL");
     setLoading(true);
-    prog(10, "Connecting to OpenAI...");
+    prog(10, "Connecting to Claude...");
 
     try {
       prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");

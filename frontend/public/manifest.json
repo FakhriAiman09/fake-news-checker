@@ -6,7 +6,6 @@
   "permissions": ["sidePanel", "activeTab", "scripting", "tabs", "microphone"],
   "host_permissions": [
     "http://localhost:3001/*",
-    "https://api.openai.com/*",
     "<all_urls>"
   ],
   "side_panel": {

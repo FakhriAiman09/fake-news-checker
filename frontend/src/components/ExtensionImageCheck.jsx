@@ -9,6 +9,7 @@ const VERDICT_LABEL = {
   POSSIBLY_AI: "Possibly AI-Generated",
   LIKELY_REAL: "Likely Real",
   UNCERTAIN:   "Uncertain",
+  MANIPULATED: "Manipulated / Out of Context",
 };
 
 const VERDICT_STYLE = {
@@ -16,6 +17,7 @@ const VERDICT_STYLE = {
   POSSIBLY_AI: { tag: "bg-amber-400/10 text-amber-400 border-amber-400/25",        bar: "bg-amber-400" },
   LIKELY_REAL: { tag: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",  bar: "bg-emerald-400" },
   UNCERTAIN:   { tag: "bg-slate-500/10 text-slate-400 border-slate-500/25",        bar: "bg-slate-500" },
+  MANIPULATED: { tag: "bg-orange-500/10 text-orange-400 border-orange-500/25",    bar: "bg-orange-500" },
 };
 
 export default function ExtensionImageCheck() {
@@ -187,7 +189,7 @@ export default function ExtensionImageCheck() {
           {loading ? (
             <span className="flex items-center justify-center gap-2">
               <div className="spinner !w-4 !h-4" />
-              Analyzing with Sightengine...
+              Analyzing...
             </span>
           ) : "Check for AI"}
         </button>
@@ -197,6 +199,30 @@ export default function ExtensionImageCheck() {
       {result && style && (
         <div className="flex flex-col gap-3">
 
+          {/* Google Fact Check + Claude signals */}
+          {((result.factChecks || []).length > 0 || (result.flags || []).length > 0 || (result.signals || []).length > 0) && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col gap-2 text-xs">
+              {(result.flags || []).map((f, i) => (
+                <div key={i} className="text-amber-600 dark:text-amber-400 bg-amber-400/10 border border-amber-400/20 rounded-md px-2 py-1">{f}</div>
+              ))}
+              {(result.signals || []).length > 0 && (
+                <div className="text-slate-500 dark:text-slate-400"><span className="font-semibold">Visual signals: </span>{result.signals.join(" · ")}</div>
+              )}
+              {(result.factChecks || []).length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+                    {result.exactMatch ? "Fact-checks of this image" : "Possibly related fact-checks"}
+                  </span>
+                  {result.factChecks.map((fc, i) => (
+                    <a key={i} href={fc.url} target="_blank" rel="noopener noreferrer" className="text-violet-500 hover:underline truncate">
+                      {fc.name} ({fc.country}): {fc.rating}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* AI verdict */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -205,7 +231,7 @@ export default function ExtensionImageCheck() {
                   {VERDICT_LABEL[result.verdict] || result.verdict}
                 </span>
                 <span className="text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-full">
-                  Sightengine
+                  Claude estimate
                 </span>
               </div>
               <div className="flex items-center gap-2 flex-1 min-w-[100px]">

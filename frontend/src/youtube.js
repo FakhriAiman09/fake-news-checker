@@ -9,7 +9,7 @@ export function getVideoId(url) {
   }
 }
 
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 export async function getTranscript(videoUrl) {
   if (!getVideoId(videoUrl)) {

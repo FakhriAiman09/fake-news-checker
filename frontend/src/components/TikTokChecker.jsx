@@ -10,7 +10,7 @@ const STAGE = {
   ERROR:        "error",
 };
 
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 const Icon = ({ d, size = 18, color = "currentColor", fill = "none" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -266,7 +266,7 @@ export default function TikTokChecker() {
     const formData = new FormData();
     formData.append("file", audioBlob, "audio.mp3");
 
-    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3001";
+    const apiUrl = BASE_URL;
     const res = await fetch(`${apiUrl}/transcribe`, {
       method: "POST",
       body: formData,
@@ -298,7 +298,7 @@ export default function TikTokChecker() {
 
   const runFactCheck = async ({ fullText, statements }) => {
     setStage(STAGE.CHECKING);
-    setProgress("GPT-4.1 is reading the full video narrative...");
+    setProgress("Claude is reading the full video narrative...");
     setProgressPct(85);
 
     const fmt = (s) => "[" + s.start.toFixed(1) + "s] " + s.text;

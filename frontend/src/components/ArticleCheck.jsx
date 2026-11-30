@@ -28,7 +28,7 @@ export default function ArticleCheck() {
     setPageTrust(null);
     setFilter("ALL");
     setLoading(true);
-    prog(10, "Connecting to OpenAI...");
+    prog(10, "Connecting to Claude...");
     try {
       prog(40, "Extracting and verifying claims...");
       const { claims: result, pageTrust: trust } = await factCheck(text.trim());

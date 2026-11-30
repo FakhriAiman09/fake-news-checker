@@ -1,5 +1,5 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
-const CACHE_SCHEMA_VERSION = 3;
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const CACHE_SCHEMA_VERSION = 4; // v4 = multi-stage pipeline (Google Fact Check + multinational sources)
 function sanitizeSources(sources) {
   if (!Array.isArray(sources)) {
     return [];
@@ -27,9 +27,10 @@ function hasValidClaims(claims) {
 function normalizeClaim(claim, snippets = []) {
   const sources = sanitizeSources(claim.sources);
   const baseConfidence = Number.isFinite(claim.confidence) ? claim.confidence : 70;
-  const adjustedConfidence = sources.length === 0
-    ? Math.max(0, baseConfidence - 30)
-    : baseConfidence;
+  // The backend pipeline already scores confidence (fact-checkers, source regions); only penalise old results.
+  const adjustedConfidence = claim.breakdown || sources.length > 0
+    ? baseConfidence
+    : Math.max(0, baseConfidence - 30);
 
   // Preserve googleSources as-is (already validated server-side)
   const googleSources = Array.isArray(claim.googleSources) ? claim.googleSources : [];
@@ -130,7 +131,7 @@ async function callFactCheckBackend(
   sourceLanguage = null,
   snippets = []
 ) {
-  console.log("[gpt] Calling backend fact-check endpoint...");
+  console.log("[claude] Calling backend fact-check endpoint...");
   const res = await fetch(`${BASE_URL}/fact-check`, {
     method: "POST",
     headers: {
@@ -157,17 +158,46 @@ async function callFactCheckBackend(
   return { claims: data.claims, pageTrust: data.pageTrust ?? null };
 }
 
+// Samples a few frames in the browser so Claude can judge a video without any extra service.
+async function sampleFrames(file, count = 6) {
+  const url = URL.createObjectURL(file);
+  try {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.preload = "auto";
+    video.src = url;
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = () => reject(new Error("This video format can't be read in the browser."));
+    });
+    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1;
+    const scale = Math.min(1, 768 / Math.max(video.videoWidth, video.videoHeight, 1));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext("2d");
+    const frames = [];
+    for (let i = 0; i < count; i++) {
+      video.currentTime = (duration * (i + 0.5)) / count;
+      await new Promise((resolve) => { video.onseeked = resolve; });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      frames.push(canvas.toDataURL("image/jpeg", 0.8).split(",")[1]);
+    }
+    return frames;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function checkVideoForAI(videoFile) {
-  const formData = new FormData();
-  formData.append("file", videoFile);
+  const frames = await sampleFrames(videoFile);
   const res = await fetch(`${BASE_URL}/video-ai-check`, {
     method: "POST",
-    body: formData,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ frames, mimeType: "image/jpeg" }),
   });
   const data = await readJsonResponse(res);
-  if (!res.ok) {
-    throw new Error(data?.error || `Video-check API error ${res.status}`);
-  }
+  if (!res.ok) throw new Error(data?.error || `Video-check API error ${res.status}`);
   return data;
 }
 
@@ -198,13 +228,13 @@ export async function factCheck(transcript, videoId = null, options = {}) {
   if (videoId) {
     const cached = await getCached(videoId);
     if (cached) {
-      console.log("[factCheck] Cache hit — skipping GPT");
+      console.log("[factCheck] Cache hit — skipping Claude");
       return {
         claims: cached.map((claim) => normalizeClaim(claim, snippets)),
         fromCache: true,
       };
     }
-    console.log("[factCheck] No cache — calling GPT");
+    console.log("[factCheck] No cache — calling Claude");
   } else {
     console.log("[factCheck] No videoId — skipping cache check");
   }
@@ -217,7 +247,7 @@ export async function factCheck(transcript, videoId = null, options = {}) {
   );
   const normalizedClaims = claims.map((claim) => normalizeClaim(claim, snippets));
   console.log("[fact-check normalized claims]", normalizedClaims);
-  console.log("[factCheck] GPT returned", normalizedClaims.length, "claims, pageTrust:", pageTrust);
+  console.log("[factCheck] Claude returned", normalizedClaims.length, "claims, pageTrust:", pageTrust);
 
   if (videoId) {
     await saveResults(videoId, normalizedClaims);

@@ -16,7 +16,7 @@ export default function Header({ theme, onToggleTheme }) {
 
       {/* Model pill */}
       <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20 tracking-wide">
-        GPT-4o mini
+        Claude
       </span>
 
       {/* Spacer */}
@@ -25,7 +25,7 @@ export default function Header({ theme, onToggleTheme }) {
       {/* Status */}
       <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-        <span>OpenAI</span>
+        <span>Claude</span>
       </div>
 
       {/* Theme toggle */}

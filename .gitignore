@@ -28,3 +28,14 @@ frontend/.env.local
 # Secrets
 backend/firebase-key.json
 *.json.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+backend/cache.sqlite3
+
+# Local tooling / leftovers
+.claude/settings.local.json
+frontend/dist/assets/*.map

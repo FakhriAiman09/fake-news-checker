@@ -45,6 +45,34 @@ export default function ClaimCard({ claim, videoId }) {
         {claim.explanation}
       </div>
 
+      {/* Regional coverage + pipeline flags */}
+      {claim.regionalNote && (
+        <div className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">How regions report it: </span>{claim.regionalNote}
+        </div>
+      )}
+      {(claim.flags || []).length > 0 && (
+        <ul className="mb-3 flex flex-col gap-1">
+          {claim.flags.map((flag, i) => (
+            <li key={i} className="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-400/10 border border-amber-400/20 rounded-md px-2 py-1">{flag}</li>
+          ))}
+        </ul>
+      )}
+      {claim.breakdown && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-3 text-[10px]">
+          <span className="text-slate-400 uppercase tracking-widest font-semibold">Evidence from</span>
+          {(claim.breakdown.regions || []).length === 0 && (
+            <span className="text-slate-400">{(claim.sources || []).length ? "unplaced outlets" : "no verified sources"}</span>
+          )}
+          {(claim.breakdown.regions || []).map((r) => (
+            <span key={r} className="px-1.5 py-0.5 rounded-full bg-sky-500/10 text-sky-500 border border-sky-500/20">{r}</span>
+          ))}
+          <span className="text-slate-400 ml-1" title={(claim.breakdown.adjustments || []).map((a) => `${a.reason} (${a.delta > 0 ? "+" : ""}${a.delta})`).join("\n")}>
+            · AI {claim.breakdown.aiConfidence}% · fact-checkers {claim.breakdown.factCheckers}
+          </span>
+        </div>
+      )}
+
       {/* Transcript snippet */}
       {claim.primarySnippetText && (
         <div className="border-l-2 border-violet-500/40 pl-3 mb-3 text-xs text-slate-500 dark:text-slate-400 italic leading-relaxed">
@@ -79,7 +107,7 @@ export default function ClaimCard({ claim, videoId }) {
           </a>
         )}
 
-        {/* OpenAI sources */}
+        {/* Model sources (with publisher country) */}
         {(claim.sources || []).length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {(claim.sources || []).map((source, i) => {
@@ -92,7 +120,7 @@ export default function ClaimCard({ claim, videoId }) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {source.name || source.url}
+                    {source.name || source.url}{source.country && source.country !== "??" ? ` · ${source.country}` : ""}
                   </a>
                 );
               }

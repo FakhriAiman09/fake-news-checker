@@ -1,5 +1,6 @@
-flask
-flask-cors
-youtube-transcript-api
-firebase-admin
-faster-whisper
+# Core (everything except local video transcription)
+flask>=3.0
+flask-cors>=4.0
+requests>=2.31
+youtube-transcript-api>=1.0
+firebase-admin>=6.0          # result cache in Firestore (project siasat-factcheck)

@@ -1,6 +1,6 @@
 /**
  * Shared overall trust score badge.
- * score: 0–100 integer combining OpenAI verdict + Google Fact Check signals.
+ * score: 0–100 integer combining Claude verdict + Google Fact Check signals.
  * compact: smaller layout for the extension panel.
  */
 export default function TrustBadge({ score, compact = false }) {

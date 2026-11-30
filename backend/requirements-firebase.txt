@@ -1,0 +1,2 @@
+# OPTIONAL: only if you set CACHE_BACKEND=firebase in backend/.env
+firebase-admin>=6.0

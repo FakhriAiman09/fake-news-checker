@@ -1,6 +1,9 @@
 {
-  "dependencies": {
-    "@ffmpeg/core": "^0.11.0",
-    "@ffmpeg/ffmpeg": "^0.11.6"
+  "name": "siasat",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix frontend install",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:extension": "npm --prefix frontend run build"
   }
 }
