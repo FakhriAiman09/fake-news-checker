@@ -24,8 +24,8 @@ verdict with the evidence behind it. A Chrome extension does the same for the pa
 | Tab | What it does |
 |---|---|
 | **YouTube URL** | Fetches the captions and fact-checks each claim, with a link to the moment it was said. |
-| **Video** | Upload a video: transcribes it (optional local Whisper) and checks the claims, plus an AI-generated video estimate from 6 sampled frames. |
-| **Image** | AI-generated image estimate, file-metadata check (AI labels, C2PA, camera EXIF), and a fact-check of any text in the image. |
+| **Video transcription** | Upload a video: transcribes the speech (optional local Whisper) and gives a narrative check of the creator's argument. |
+| **Media** | Accepts images and video files. AI-generated estimate (videos: 6 sampled frames), file-metadata check (AI labels, C2PA, camera EXIF), and a fact-check of any text in an image. |
 | **Text** | Paste an article or post and check every claim in it. |
 | **Chrome extension** | Side panel that checks the current page, its images and live captions. |
 

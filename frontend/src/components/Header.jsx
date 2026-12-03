@@ -16,11 +16,6 @@ export default function Header({ theme, onToggleTheme, compact = false }) {
       </span>
       </a>
 
-      {/* Model pill */}
-      <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20 tracking-wide">
-        Claude
-      </span>
-
       {/* Spacer */}
       <div className="flex-1" />
 
