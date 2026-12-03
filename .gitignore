@@ -39,3 +39,5 @@ backend/cache.sqlite3
 # Local tooling / leftovers
 .claude/settings.local.json
 frontend/dist/assets/*.map
+.pytest_cache/
+benchmark/results/

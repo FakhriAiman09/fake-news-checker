@@ -125,37 +125,98 @@ async function saveResults(videoId, claims) {
   console.log("[save] Save response:", data);
 }
 
+function parseSseBlock(block) {
+  let event = "message";
+  const data = [];
+  for (const line of block.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+  }
+  if (!data.length) return null; // keep-alive comment
+  try {
+    return { event, data: JSON.parse(data.join("\n")) };
+  } catch {
+    return null;
+  }
+}
+
+// Streams progress from /fact-check/stream. Returns null when streaming isn't available so the caller can fall back.
+async function streamFactCheck(body, onProgress) {
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}/fact-check/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    return null;
+  }
+  if (res.status === 404 || res.status === 405 || !res.body) return null;
+  if (!res.ok) {
+    const data = await readJsonResponse(res);
+    throw new Error(data?.error || `Fact-check API error ${res.status}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) !== -1) {
+      const message = parseSseBlock(buffer.slice(0, cut));
+      buffer = buffer.slice(cut + 2);
+      if (!message) continue;
+      if (message.event === "progress") onProgress?.(message.data.stage, message.data);
+      else if (message.event === "result") return message.data;
+      else if (message.event === "error") throw new Error(message.data?.error || "Fact-check failed.");
+    }
+  }
+  throw new Error("The connection to the backend closed before the check finished.");
+}
+
 async function callFactCheckBackend(
   transcript,
   sourceLanguageName = null,
   sourceLanguage = null,
-  snippets = []
+  snippets = [],
+  onProgress = null
 ) {
-  console.log("[claude] Calling backend fact-check endpoint...");
-  const res = await fetch(`${BASE_URL}/fact-check`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      transcript,
-      sourceLanguageName,
-      sourceLanguage,
-      snippets,
-    }),
-  });
+  const body = { transcript, sourceLanguageName, sourceLanguage, snippets };
 
-  const data = await readJsonResponse(res);
-  console.log("[fact-check raw claims]", data?.claims);
-  if (!res.ok) {
-    throw new Error(data?.error || `Fact-check API error ${res.status}`);
+  let data = onProgress ? await streamFactCheck(body, onProgress) : null;
+  if (!data) {
+    const res = await fetch(`${BASE_URL}/fact-check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    data = await readJsonResponse(res);
+    if (!res.ok) {
+      throw new Error(data?.error || `Fact-check API error ${res.status}`);
+    }
   }
 
   if (!hasValidClaims(data?.claims)) {
     throw new Error("Fact-check API returned invalid claims.");
   }
 
-  return { claims: data.claims, pageTrust: data.pageTrust ?? null };
+  return { claims: data.claims, pageTrust: data.pageTrust ?? null, pipelineVersion: data.pipelineVersion ?? null };
+}
+
+// "This is wrong" reports. Stored by the backend so they can grow the benchmark set.
+export async function sendFeedback(report) {
+  const res = await fetch(`${BASE_URL}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(report),
+  });
+  const data = await readJsonResponse(res);
+  if (!res.ok) throw new Error(data?.error || `Feedback API error ${res.status}`);
+  return data;
 }
 
 // Samples a few frames in the browser so Claude can judge a video without any extra service.
@@ -243,7 +304,8 @@ export async function factCheck(transcript, videoId = null, options = {}) {
     transcript,
     options.sourceLanguageName ?? null,
     options.sourceLanguage ?? null,
-    snippets
+    snippets,
+    options.onProgress ?? null
   );
   const normalizedClaims = claims.map((claim) => normalizeClaim(claim, snippets));
   console.log("[fact-check normalized claims]", normalizedClaims);

@@ -12,6 +12,8 @@ import ClaimCard from "./components/ClaimCard";
 import ImageCheck from "./components/ImageCheck";
 import ArticleCheck from "./components/ArticleCheck";
 import ExtensionPanel from "./components/ExtensionPanel";
+import Methodology from "./components/Methodology";
+import { stageInfo } from "./verdicts";
 import { IS_EXTENSION } from "./pageGrabber";
 
 const TikTokChecker = lazy(() => import("./components/TikTokChecker"));
@@ -65,6 +67,16 @@ const TABS = [
 export default function App() {
   const [theme,       setTheme]       = useState("dark");
   const [mode,        setMode]        = useState("text");
+  const [page,        setPage]        = useState(() => window.location.hash === "#methodology" ? "methodology" : "home");
+
+  useEffect(() => {
+    const onHash = () => {
+      setPage(window.location.hash === "#methodology" ? "methodology" : "home");
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -84,6 +96,7 @@ export default function App() {
   const [loading,     setLoading]     = useState(false);
   const [progress,    setProgress]    = useState(0);
   const [progLabel,   setProgLabel]   = useState("");
+  const [stage,       setStage]       = useState(null);
   const [claims,      setClaims]      = useState(null);
   const [fromCache,   setFromCache]   = useState(false);
   const [pageTrust,   setPageTrust]   = useState(null);
@@ -131,14 +144,18 @@ export default function App() {
     setFromCache(false);
     setFilter("ALL");
     setLoading(true);
-    prog(10, "Connecting to Claude...");
+    setStage(null);
+    prog(5, videoId ? "Checking for a saved result..." : "Starting the check...");
 
     try {
-      prog(40, videoId ? "Checking cache..." : "Extracting and verifying claims...");
       const { claims: result, fromCache: cached, pageTrust: trust } = await factCheck(transcript, videoId, {
         snippets,
         sourceLanguage,
         sourceLanguageName,
+        onProgress: (id) => {
+          const info = stageInfo(id);
+          if (info) { setStage(id); prog(info.pct, info.label + "..."); }
+        },
       });
 
       console.log("[analyze] Done — fromCache:", cached, "claims:", result.length, "pageTrust:", trust);
@@ -174,7 +191,7 @@ export default function App() {
   if (IS_EXTENSION) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        <Header theme={theme} onToggleTheme={toggleTheme} />
+        <Header theme={theme} onToggleTheme={toggleTheme} compact />
         <main className="max-w-lg mx-auto px-4 py-6">
           <ExtensionPanel />
         </main>
@@ -187,6 +204,7 @@ export default function App() {
       <Header theme={theme} onToggleTheme={toggleTheme} />
 
       <main className="max-w-2xl mx-auto px-4 pb-16">
+        {page === "methodology" ? <Methodology /> : (<>
         <Hero />
 
         {/* Mode tabs */}
@@ -195,6 +213,7 @@ export default function App() {
             <button
               key={tab.id}
               onClick={() => setMode(tab.id)}
+              aria-pressed={mode === tab.id}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
                 mode === tab.id
                   ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
@@ -228,7 +247,7 @@ export default function App() {
                 </div>
               )}
 
-              {loading && <LoadingCard progress={progress} label={progLabel} />}
+              {loading && <LoadingCard progress={progress} label={progLabel} stage={stage} />}
 
               {claims && counts && (
                 <>
@@ -271,6 +290,7 @@ export default function App() {
             </Suspense>
           )}
         </div>
+        </>)}
       </main>
     </div>
   );

@@ -3,6 +3,7 @@ import { factCheck } from "../Api";
 import LoadingCard from "./LoadingCard";
 import ResultsSummary from "./ResultsSummary";
 import ClaimCard from "./ClaimCard";
+import { stageInfo } from "../verdicts";
 
 const DEMO = `Breaking news everyone! Scientists just confirmed that drinking 3 cups of coffee per day reduces your risk of cancer by 50 percent. NASA officially announced they discovered liquid water on Mars last week. The US government just passed a law banning all single-use plastics starting January 2025. Eating carrots actually improves your eyesight — that's been proven by multiple studies. Also, climate scientists are now saying global temperatures have NOT risen in the last 10 years and global warming is actually slowing down.`;
 
@@ -11,6 +12,7 @@ export default function ArticleCheck() {
   const [loading,   setLoading]   = useState(false);
   const [progress,  setProgress]  = useState(0);
   const [progLabel, setProgLabel] = useState("");
+  const [stage,     setStage]     = useState(null);
   const [claims,    setClaims]    = useState(null);
   const [pageTrust, setPageTrust] = useState(null);
   const [filter,    setFilter]    = useState("ALL");
@@ -28,10 +30,15 @@ export default function ArticleCheck() {
     setPageTrust(null);
     setFilter("ALL");
     setLoading(true);
-    prog(10, "Connecting to Claude...");
+    setStage(null);
+    prog(5, "Starting the check...");
     try {
-      prog(40, "Extracting and verifying claims...");
-      const { claims: result, pageTrust: trust } = await factCheck(text.trim());
+      const { claims: result, pageTrust: trust } = await factCheck(text.trim(), null, {
+        onProgress: (id) => {
+          const info = stageInfo(id);
+          if (info) { setStage(id); prog(info.pct, info.label + "..."); }
+        },
+      });
       prog(100, "Done!");
       setTimeout(() => {
         setLoading(false);
@@ -115,7 +122,7 @@ export default function ArticleCheck() {
         </>
       )}
 
-      {loading && <LoadingCard progress={progress} label={progLabel} />}
+      {loading && <LoadingCard progress={progress} label={progLabel} stage={stage} />}
 
       {/* Results */}
       {claims && counts && (

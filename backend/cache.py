@@ -20,6 +20,10 @@ class SQLiteCache:
                 "CREATE TABLE IF NOT EXISTS fact_checks ("
                 "video_id TEXT PRIMARY KEY, data TEXT NOT NULL, cached_at TEXT NOT NULL)"
             )
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS feedback ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, created_at TEXT NOT NULL)"
+            )
 
     def _connect(self):
         return sqlite3.connect(self._path)
@@ -42,6 +46,20 @@ class SQLiteCache:
                 (video_id, json.dumps(payload), datetime.now(timezone.utc).isoformat()),
             )
 
+    def add_feedback(self, record):
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT INTO feedback (data, created_at) VALUES (?, ?)",
+                (json.dumps(record), datetime.now(timezone.utc).isoformat()),
+            )
+
+    def list_feedback(self, limit=200):
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT data, created_at FROM feedback ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [{**json.loads(data), "createdAt": created} for data, created in rows]
+
 
 class FirestoreCache:
     def __init__(self, key_path):
@@ -61,6 +79,20 @@ class FirestoreCache:
         self._db.collection("fact_checks").document(video_id).set(
             {**payload, "cachedAt": self._firestore.SERVER_TIMESTAMP}
         )
+
+    def add_feedback(self, record):
+        self._db.collection("feedback").add({**record, "createdAt": self._firestore.SERVER_TIMESTAMP})
+
+    def list_feedback(self, limit=200):
+        docs = (self._db.collection("feedback")
+                .order_by("createdAt", direction=self._firestore.Query.DESCENDING).limit(limit).stream())
+        out = []
+        for doc in docs:
+            item = doc.to_dict()
+            created = item.get("createdAt")
+            item["createdAt"] = created.isoformat() if hasattr(created, "isoformat") else None
+            out.append(item)
+        return out
 
 
 _cache = None

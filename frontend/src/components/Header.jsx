@@ -1,4 +1,4 @@
-export default function Header({ theme, onToggleTheme }) {
+export default function Header({ theme, onToggleTheme, compact = false }) {
   return (
     <header className="sticky top-0 z-50 flex items-center gap-3 px-5 h-14 backdrop-blur-md bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/60 dark:border-slate-800/60 transition-colors duration-300">
 
@@ -10,9 +10,11 @@ export default function Header({ theme, onToggleTheme }) {
       </div>
 
       {/* Logo text */}
+      <a href="#" aria-label="Siasat home" className="contents">
       <span className="font-bold text-slate-900 dark:text-white text-[15px] tracking-tight">
         Sia<span className="text-violet-500">sat</span>
       </span>
+      </a>
 
       {/* Model pill */}
       <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20 tracking-wide">
@@ -22,16 +24,21 @@ export default function Header({ theme, onToggleTheme }) {
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Status */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-        <span>Claude</span>
-      </div>
+      {/* Methodology link (hidden in the narrow extension panel) */}
+      {!compact && (
+        <a
+          href="#methodology"
+          className="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 transition-colors"
+        >
+          How it works
+        </a>
+      )}
 
       {/* Theme toggle */}
       <button
         onClick={onToggleTheme}
         title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         className="p-2 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-150 active:scale-90"
       >
         {theme === "dark" ? (

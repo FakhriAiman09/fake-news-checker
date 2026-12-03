@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { sendFeedback } from "../Api";
+import { VERDICT_LABEL, evidenceLine, verdictLabel } from "../verdicts";
+
 const VERDICT_STYLE = {
   TRUE:         { tag: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25", bar: "bg-emerald-400" },
   FALSE:        { tag: "bg-rose-500/10 text-rose-400 border-rose-500/25",          bar: "bg-rose-500" },
@@ -17,6 +21,119 @@ function formatTimestamp(seconds) {
   return `${minutes}:${String(secs).padStart(2, "0")}`;
 }
 
+function WhyThisScore({ breakdown }) {
+  const adjustments = breakdown.adjustments || [];
+  return (
+    <details className="mb-3 group">
+      <summary className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200 w-fit">
+        Why this score?
+      </summary>
+      <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400 flex flex-col gap-1">
+        <div className="flex justify-between">
+          <span>Claude&rsquo;s starting confidence</span>
+          <span className="font-semibold">{breakdown.aiConfidence}%</span>
+        </div>
+        {adjustments.map((a, i) => (
+          <div key={i} className="flex justify-between gap-3">
+            <span>{a.reason}</span>
+            <span className={`font-semibold ${a.delta > 0 ? "text-emerald-500" : "text-rose-500"}`}>
+              {a.delta > 0 ? "+" : ""}{a.delta}
+            </span>
+          </div>
+        ))}
+        {adjustments.length === 0 && <div>No adjustments: fact-checkers and sources did not change it.</div>}
+        <div className="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-1 mt-0.5">
+          <span>Published fact-checks</span>
+          <span className="font-semibold">{breakdown.factCheckers || "none"}{breakdown.factCheckerCount ? ` (${breakdown.factCheckerCount})` : ""}</span>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function ReportMistake({ claim, videoId }) {
+  const [open, setOpen] = useState(false);
+  const [suggested, setSuggested] = useState("");
+  const [comment, setComment] = useState("");
+  const [state, setState] = useState("idle"); // idle | sending | sent | error
+  const [error, setError] = useState("");
+
+  async function submit(e) {
+    e.preventDefault();
+    setState("sending");
+    setError("");
+    try {
+      await sendFeedback({
+        kind: "claim",
+        claim: (claim.claim || "").slice(0, 600),
+        verdict: (claim.verdict || "").toUpperCase() || undefined,
+        suggestedVerdict: suggested || undefined,
+        confidence: Number.isFinite(claim.confidence) ? Math.round(claim.confidence) : undefined,
+        comment: comment.trim().slice(0, 1000) || undefined,
+        videoId: videoId || undefined,
+      });
+      setState("sent");
+    } catch (err) {
+      setError(err.message);
+      setState("error");
+    }
+  }
+
+  if (state === "sent") {
+    return <span className="text-[11px] text-emerald-500">Thanks. Your report was saved.</span>;
+  }
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline underline-offset-2 w-fit"
+      >
+        Report a mistake
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
+      <label className="text-[11px] text-slate-500 dark:text-slate-400">
+        What should it be?
+        <select
+          value={suggested}
+          onChange={(e) => setSuggested(e.target.value)}
+          className="ml-2 text-[11px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-0.5"
+        >
+          <option value="">Not sure</option>
+          {Object.entries(VERDICT_LABEL).map(([code, label]) => (
+            <option key={code} value={code}>{label}</option>
+          ))}
+        </select>
+      </label>
+      <textarea
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        maxLength={1000}
+        rows={2}
+        placeholder="Optional: what's wrong, and a link that shows it"
+        aria-label="Comment"
+        className="text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-slate-700 dark:text-slate-200"
+      />
+      {state === "error" && <span className="text-[11px] text-rose-500">{error}</span>}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={state === "sending"}
+          className="text-[11px] font-semibold px-3 py-1 rounded-md bg-violet-600 text-white hover:bg-violet-500 disabled:opacity-50"
+        >
+          {state === "sending" ? "Sending..." : "Send report"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="text-[11px] text-slate-400 hover:text-slate-600">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function ClaimCard({ claim, videoId }) {
   const verdict    = (claim.verdict || "UNVERIFIABLE").toUpperCase();
   const confidence = claim.confidence ?? 70;
@@ -33,11 +150,14 @@ export default function ClaimCard({ claim, videoId }) {
       {/* Top row: verdict tag + claim text */}
       <div className="flex items-start gap-3 mb-3">
         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 mt-0.5 ${style.tag}`}>
-          {verdict}
+          {verdictLabel(verdict)}
         </span>
-        <span className="text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug">
-          {claim.claim}
-        </span>
+        <div className="min-w-0">
+          <span className="block text-sm font-medium text-slate-800 dark:text-slate-100 leading-snug">
+            {claim.claim}
+          </span>
+          <span className="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{evidenceLine(claim)}</span>
+        </div>
       </div>
 
       {/* Explanation */}
@@ -67,11 +187,9 @@ export default function ClaimCard({ claim, videoId }) {
           {(claim.breakdown.regions || []).map((r) => (
             <span key={r} className="px-1.5 py-0.5 rounded-full bg-sky-500/10 text-sky-500 border border-sky-500/20">{r}</span>
           ))}
-          <span className="text-slate-400 ml-1" title={(claim.breakdown.adjustments || []).map((a) => `${a.reason} (${a.delta > 0 ? "+" : ""}${a.delta})`).join("\n")}>
-            · AI {claim.breakdown.aiConfidence}% · fact-checkers {claim.breakdown.factCheckers}
-          </span>
         </div>
       )}
+      {claim.breakdown && <WhyThisScore breakdown={claim.breakdown} />}
 
       {/* Transcript snippet */}
       {claim.primarySnippetText && (
@@ -92,7 +210,7 @@ export default function ClaimCard({ claim, videoId }) {
 
         {(claim.sources || []).length === 0 && (
           <div className="text-xs text-amber-500/90 dark:text-amber-400/90">
-            Confidence reduced — no credible source found.
+            Confidence reduced: no credible source was found.
           </div>
         )}
 
@@ -157,6 +275,8 @@ export default function ClaimCard({ claim, videoId }) {
             </div>
           </div>
         )}
+
+        <ReportMistake claim={claim} videoId={videoId} />
       </div>
     </div>
   );

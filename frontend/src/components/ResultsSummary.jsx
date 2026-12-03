@@ -1,11 +1,12 @@
 import TrustBadge from "./TrustBadge";
+import { VERDICT_LABEL } from "../verdicts";
 
 const STATS = [
   { filter: "ALL",          label: "Claims",       numClass: "text-slate-200" },
-  { filter: "TRUE",         label: "True",         numClass: "text-emerald-400" },
-  { filter: "FALSE",        label: "False",        numClass: "text-rose-400" },
-  { filter: "MISLEADING",   label: "Misleading",   numClass: "text-amber-400" },
-  { filter: "UNVERIFIABLE", label: "Unverifiable", numClass: "text-slate-400" },
+  { filter: "TRUE",         label: VERDICT_LABEL.TRUE, numClass: "text-emerald-400" },
+  { filter: "FALSE",        label: VERDICT_LABEL.FALSE, numClass: "text-rose-400" },
+  { filter: "MISLEADING",   label: VERDICT_LABEL.MISLEADING, numClass: "text-amber-400" },
+  { filter: "UNVERIFIABLE", label: VERDICT_LABEL.UNVERIFIABLE, numClass: "text-slate-400" },
 ];
 
 export default function ResultsSummary({ counts, activeFilter, onFilter, pageTrust }) {
@@ -26,6 +27,7 @@ export default function ResultsSummary({ counts, activeFilter, onFilter, pageTru
           <button
             key={filter}
             onClick={() => onFilter(filter)}
+            aria-pressed={activeFilter === filter}
             className={`flex flex-col items-center px-4 py-2.5 rounded-xl border text-center transition-all duration-150 active:scale-95 ${
               activeFilter === filter
                 ? "bg-slate-800 border-slate-600 shadow-sm"

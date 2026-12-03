@@ -21,6 +21,73 @@ API_URL = "https://api.anthropic.com/v1/messages"
 API_VERSION = "2023-06-01"
 VERDICTS = {"TRUE", "FALSE", "MISLEADING", "UNVERIFIABLE"}
 STANCES = {"supports", "refutes", "mixed"}
+SUBMIT_TOOL = "submit_result"
+STRUCTURED_NOTE = (
+    "\n\nDeliver your final answer by calling the submit_result tool with the same fields as the JSON described "
+    "above (instead of writing JSON as text). Do not write anything else after calling it."
+)
+
+
+class ApiError(RuntimeError):
+    """Anthropic returned an HTTP error. `status` lets callers tell a bad request (400) from an outage."""
+
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+class _Fallback(Exception):
+    """Structured output did not work out; use the plain-JSON path instead."""
+
+
+# JSON schemas for tool-use ("structured") answers. The parsing code below still validates everything.
+_STR_LIST = {"type": "array", "items": {"type": "string"}}
+EXTRACT_SCHEMA = {
+    "type": "object",
+    "properties": {"claims": {"type": "array", "items": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer"}, "claim": {"type": "string"}, "claimEnglish": {"type": "string"},
+            "countries": _STR_LIST, "primarySnippetIndex": {"type": "integer"},
+            "snippetIndexes": {"type": "array", "items": {"type": "integer"}},
+        },
+        "required": ["claim", "claimEnglish", "countries"],
+    }}},
+    "required": ["claims"],
+}
+VERIFY_SCHEMA = {
+    "type": "object",
+    "properties": {"claims": {"type": "array", "items": {
+        "type": "object",
+        "properties": {
+            "id": {"type": "integer"},
+            "verdict": {"type": "string", "enum": sorted(VERDICTS)},
+            "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
+            "explanation": {"type": "string"},
+            "regionalNote": {"type": "string"},
+            "agreesWithFactCheckers": {"type": ["boolean", "null"]},
+            "sources": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"}, "url": {"type": "string"}, "country": {"type": "string"},
+                    "stance": {"type": "string", "enum": sorted(STANCES)},
+                },
+                "required": ["name", "url", "country", "stance"],
+            }},
+        },
+        "required": ["id", "verdict", "confidence", "explanation", "sources"],
+    }}},
+    "required": ["claims"],
+}
+IMAGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "hasText": {"type": "boolean"}, "extractedText": {"type": ["string", "null"]},
+        "description": {"type": "string"}, "aiLikelihood": {"type": "integer", "minimum": 0, "maximum": 100},
+        "signals": _STR_LIST,
+    },
+    "required": ["hasText", "description", "aiLikelihood", "signals"],
+}
 
 
 # ── low level ────────────────────────────────────────────────────────────────
@@ -45,7 +112,7 @@ def post_claude(payload, timeout=240):
             message = (json.loads(body).get("error") or {}).get("message")
         except json.JSONDecodeError:
             message = None
-        raise RuntimeError(message or f"Anthropic API error {err.code}") from err
+        raise ApiError(message or f"Anthropic API error {err.code}", status=err.code) from err
     except URLError as err:
         raise RuntimeError(f"Could not reach Anthropic: {err.reason}") from err
 
@@ -77,8 +144,52 @@ def parse_json(text):
     raise ValueError("model did not return valid JSON")
 
 
-def ask_json(model, system, user_content, max_tokens=2000, tools=None):
-    """Call Claude and return parsed JSON. Handles pause_turn (long web searches) and one repair retry."""
+def _submitted(data):
+    for block in data.get("content") or []:
+        if block.get("type") == "tool_use" and block.get("name") == SUBMIT_TOOL and isinstance(block.get("input"), dict):
+            return block["input"]
+    return None
+
+
+def _ask_structured(model, system, user_content, schema, max_tokens, tools):
+    """Schema-checked answer through tool use. Raises _Fallback when the plain-JSON path should be used instead."""
+    submit = {"name": SUBMIT_TOOL, "description": "Submit the final answer.", "input_schema": schema}
+    messages = [{"role": "user", "content": user_content}]
+    for _ in range(4):  # server-tool loops can pause; resume them
+        payload = {"model": model, "max_tokens": max_tokens, "system": system + STRUCTURED_NOTE, "messages": messages}
+        if tools:  # web search needs the model to decide when to stop searching, so it cannot be forced
+            payload["tools"] = list(tools) + [submit]
+        else:
+            payload["tools"] = [submit]
+            payload["tool_choice"] = {"type": "tool", "name": SUBMIT_TOOL}
+        try:
+            data = post_claude(payload)
+        except ApiError as err:
+            if err.status == 400:
+                raise _Fallback(str(err)) from err  # request shape rejected before anything was spent
+            raise
+        if data.get("stop_reason") == "refusal":
+            raise RuntimeError("Claude declined to analyze this content.")
+        result = _submitted(data)
+        if result is not None:
+            return result
+        if data.get("stop_reason") != "pause_turn":
+            try:
+                return parse_json(final_text(data))  # model answered in text instead: still fine
+            except ValueError as err:
+                raise _Fallback("no structured answer") from err
+        messages = messages + [{"role": "assistant", "content": data["content"]}]
+    raise _Fallback("too many pauses")
+
+
+def ask_json(model, system, user_content, max_tokens=2000, tools=None, schema=None):
+    """Call Claude and return parsed JSON. With `schema`, tries a schema-checked tool-use answer first.
+    Handles pause_turn (long web searches) and one repair retry on the plain-JSON path."""
+    if schema and config.STRUCTURED_OUTPUT:
+        try:
+            return _ask_structured(model, system, user_content, schema, max_tokens, tools)
+        except _Fallback as why:
+            print(f"[claude] structured output skipped ({why}); using plain JSON.")
     messages = [{"role": "user", "content": user_content}]
     for attempt in range(2):
         data = None
@@ -135,7 +246,8 @@ def extract_claims(transcript, source_language_name=None, source_language=None, 
     if source_language_name or source_language:
         lang = f"Content language: {source_language_name or 'Unknown'}{f' ({source_language})' if source_language else ''}\n\n"
     body = build_snippet_transcript(snippets) if with_snippets else transcript
-    parsed = ask_json(config.EXTRACT_MODEL, system, lang + _clip(body, config.MAX_TRANSCRIPT_CHARS), max_tokens=3000)
+    parsed = ask_json(config.EXTRACT_MODEL, system, lang + _clip(body, config.MAX_TRANSCRIPT_CHARS), max_tokens=3000,
+                       schema=EXTRACT_SCHEMA)
 
     valid_idx = {s.get("index") for s in snippets}
     claims = []
@@ -204,11 +316,11 @@ def verify_claims(claims, google_results, use_search=True):
     if not tools:
         system = VERIFY_SYSTEM_PROMPT.replace("1. Use web search to verify every claim.", "1. Verify every claim.") + NO_SEARCH_NOTE
     try:
-        parsed = ask_json(config.FACTCHECK_MODEL, system, user, max_tokens=8000, tools=tools)
+        parsed = ask_json(config.FACTCHECK_MODEL, system, user, max_tokens=8000, tools=tools, schema=VERIFY_SCHEMA)
     except RuntimeError as err:
         if tools and "web" in str(err).lower() and "search" in str(err).lower():
             print(f"[verify] web search unavailable ({err}); verifying without it.")
-            parsed = ask_json(config.FACTCHECK_MODEL, system + NO_SEARCH_NOTE, user, max_tokens=8000)
+            parsed = ask_json(config.FACTCHECK_MODEL, system + NO_SEARCH_NOTE, user, max_tokens=8000, schema=VERIFY_SCHEMA)
         else:
             raise
 
@@ -288,7 +400,8 @@ def _clean_analysis(data):
 
 def analyze_image(base64_image, mime_type):
     content = [_image_block(base64_image, mime_type), {"type": "text", "text": "Analyze this image."}]
-    return _clean_analysis(ask_json(config.VISION_MODEL, IMAGE_SYSTEM_PROMPT, content, max_tokens=1200))
+    return _clean_analysis(ask_json(config.VISION_MODEL, IMAGE_SYSTEM_PROMPT, content, max_tokens=1200,
+                                   schema=IMAGE_SCHEMA))
 
 
 def analyze_frames(frames_b64, mime_type="image/jpeg"):
@@ -298,7 +411,8 @@ def analyze_frames(frames_b64, mime_type="image/jpeg"):
         content.append({"type": "text", "text": f"Frame {i}:"})
         content.append(_image_block(frame, mime_type))
     content.append({"type": "text", "text": "These are frames sampled from ONE video. Judge the video as a whole; ignore text transcription (hasText=false)."})
-    return _clean_analysis(ask_json(config.VISION_MODEL, IMAGE_SYSTEM_PROMPT, content, max_tokens=1200))
+    return _clean_analysis(ask_json(config.VISION_MODEL, IMAGE_SYSTEM_PROMPT, content, max_tokens=1200,
+                                   schema=IMAGE_SCHEMA))
 
 
 # ── TikTok / video narrative ─────────────────────────────────────────────────

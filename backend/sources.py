@@ -50,6 +50,15 @@ def strip_html_for_validation(content):
     text = re.sub(r"\s+", " ", text)
     return text.strip().lower()
 
+def is_soft_error(title_text, body_text):
+    """A 200 response that is really an error page. The bare "404" only counts in the title; the longer phrases
+    count in the title or the opening of the page, so an article that merely mentions them is not dropped."""
+    opening = body_text[:300]
+    if "404" in title_text:
+        return True
+    return any(p in title_text or p in opening for p in SOFT_ERROR_PATTERNS if p != "404")
+
+
 def validate_source_url(url, cache):
     cached = cache.get(url)
     if cached is not None:
@@ -94,7 +103,7 @@ def validate_source_url(url, cache):
             title_text = strip_html_for_validation(title_match.group(1)) if title_match else ""
             combined_text = f"{title_text} {body_text}".strip()
 
-            if any(pattern in combined_text for pattern in SOFT_ERROR_PATTERNS):
+            if is_soft_error(title_text, body_text):
                 cache[url] = (False, "soft error page")
                 return cache[url]
 

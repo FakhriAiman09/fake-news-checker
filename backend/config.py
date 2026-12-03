@@ -50,6 +50,11 @@ MAX_CLAIMS = _int("MAX_CLAIMS", 5)  # claims verified per request (cost control)
 SKIP_SEARCH_WHEN_FACTCHECKED = _env("SKIP_SEARCH_WHEN_FACTCHECKED", "1") == "1"
 MAX_TRANSCRIPT_CHARS = _int("MAX_TRANSCRIPT_CHARS", 30000)
 
+# Requests per minute per client for the routes that cost money (fact-check, image, video, TikTok). 0 = no limit.
+RATE_LIMIT_PER_MIN = _int("RATE_LIMIT_PER_MIN", 20)
+# Ask Claude for schema-checked answers via tool use (falls back to plain JSON automatically). 0 = plain JSON only.
+STRUCTURED_OUTPUT = _env("STRUCTURED_OUTPUT", "1") == "1"
+
 WHISPER_MODEL = _env("WHISPER_MODEL", "base")
 
 # Cache: "sqlite" (default, zero setup) or "firebase" (needs backend/firebase-key.json).

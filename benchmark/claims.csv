@@ -1,0 +1,31 @@
+id,claim,expected,category,reference
+1,Water boils at 100 degrees Celsius at sea level.,TRUE,science,Standard physics (1 atm)
+2,The Earth takes about 365.25 days to orbit the Sun.,TRUE,science,NASA
+3,Mount Everest is the highest mountain on Earth above sea level.,TRUE,geography,National Geographic
+4,Nelson Mandela became President of South Africa in 1994.,TRUE,history,South African government records
+5,The Berlin Wall fell in 1989.,TRUE,history,Encyclopaedia Britannica
+6,Brazil is the largest country in South America by area.,TRUE,geography,CIA World Factbook
+7,Antibiotics do not work against viral infections such as the common cold.,TRUE,health,WHO
+8,The World Health Organization declared COVID-19 a pandemic in March 2020.,TRUE,health,WHO (11 March 2020)
+9,Indonesia has the largest Muslim population of any country.,TRUE,society,Pew Research Center
+10,Nigeria is the most populous country in Africa.,TRUE,society,UN World Population Prospects
+11,The Amazon River flows into the Atlantic Ocean.,TRUE,geography,Encyclopaedia Britannica
+12,India overtook China as the world's most populous country in 2023.,TRUE,society,UN DESA (April 2023)
+13,The euro is the official currency of Germany.,TRUE,economy,European Central Bank
+14,The Great Wall of China is visible to the naked eye from the Moon.,FALSE,myth,NASA
+15,Vaccines cause autism.,FALSE,health,WHO; CDC; multiple large studies
+16,5G mobile networks spread COVID-19.,FALSE,health,WHO mythbusters
+17,Humans only use 10 percent of their brains.,FALSE,science,Scientific American
+18,The 1969 Apollo 11 Moon landing was staged in a film studio.,FALSE,history,NASA; independent lunar imagery
+19,Sydney is the capital city of Australia.,FALSE,geography,Australian government (capital is Canberra)
+20,Lightning never strikes the same place twice.,FALSE,science,US National Weather Service
+21,Drinking bleach can cure COVID-19.,FALSE,health,WHO; FDA
+22,The Sahara is the largest desert on Earth including polar deserts.,FALSE,geography,Antarctica is larger
+23,Mount Kilimanjaro is located in Kenya.,FALSE,geography,It is in Tanzania
+24,The official currency of Japan is the yuan.,FALSE,economy,Bank of Japan (currency is the yen)
+25,Bats are blind.,FALSE,science,Smithsonian
+26,Albert Einstein failed mathematics at school.,FALSE,history,Einstein archives
+27,Cracking your knuckles causes arthritis.,FALSE,health,Harvard Health
+28,Eating carrots gives people dramatically better night vision.,MISLEADING,health,Only helps people with vitamin A deficiency
+29,Organic food is grown without any pesticides.,MISLEADING,food,Organic rules allow approved pesticides (USDA; EU)
+30,Electric cars produce zero emissions.,MISLEADING,environment,Zero tailpipe emissions but not zero lifecycle emissions (IEA)

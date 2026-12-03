@@ -1,8 +1,11 @@
 """HTTP routes."""
+import json
 import os
+import queue
 import tempfile
+import threading
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request, stream_with_context
 from youtube_transcript_api import YouTubeTranscriptApi
 
 import config
@@ -10,6 +13,9 @@ from cache import get_cache
 from google_factcheck import search_text
 from claude_client import analyze_frames, analyze_image, call_claude_tiktok
 from pipeline import media_verdict, run_fact_check
+from provenance import inspect_image
+from ratelimit import rate_limited
+from schemas import FactCheckRequest, FeedbackRequest, ImageCheckRequest, TikTokRequest, VideoCheckRequest, validated
 from transcripts import choose_transcript, get_video_id, get_whisper_model
 
 bp = Blueprint("api", __name__)
@@ -148,21 +154,58 @@ def transcribe():
         os.unlink(tmp_path)
 
 @bp.route("/fact-check", methods=["POST"])
-def fact_check():
+@rate_limited
+@validated(FactCheckRequest)
+def fact_check(body):
     """content -> extract claims -> Google Fact Check -> Claude verify (multinational) -> confidence."""
-    payload = request.get_json(silent=True) or {}
-    transcript = str(payload.get("transcript") or "").strip()
-    snippets = payload.get("snippets") or []
-    if not transcript:
-        return jsonify({"error": "Missing transcript."}), 400
-    if not isinstance(snippets, list):
-        return jsonify({"error": "snippets must be an array."}), 400
     try:
-        return jsonify(run_fact_check(
-            transcript, payload.get("sourceLanguageName"), payload.get("sourceLanguage"), snippets
-        ))
+        return jsonify(run_fact_check(body.transcript, body.sourceLanguageName, body.sourceLanguage, body.snippets))
     except RuntimeError as err:
         return jsonify({"error": str(err)}), 502
+
+
+@bp.route("/fact-check/stream", methods=["POST"])
+@rate_limited
+@validated(FactCheckRequest)
+def fact_check_stream(body):
+    """Same as /fact-check, but streams progress as Server-Sent Events:
+    `event: progress` (stage = extracting | factchecking | verifying | scoring), then `event: result` or `event: error`."""
+    events = queue.Queue()
+
+    def work():
+        try:
+            result = run_fact_check(
+                body.transcript, body.sourceLanguageName, body.sourceLanguage, body.snippets,
+                progress=lambda stage, info: events.put(("progress", {"stage": stage, **info})),
+            )
+            events.put(("result", result))
+        except RuntimeError as err:
+            events.put(("error", {"error": str(err)}))
+        except Exception as err:  # never leave the browser waiting on a dead stream
+            print(f"[fact-check/stream] unexpected error: {err!r}")
+            events.put(("error", {"error": "Something went wrong while checking. Please try again."}))
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def generate():
+        while True:
+            try:
+                item = events.get(timeout=15)
+            except queue.Empty:
+                yield ": keep-alive\n\n"
+                continue
+            if item is None:
+                return
+            name, data = item
+            yield f"event: {name}\ndata: {json.dumps(data)}\n\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @bp.route("/google-fact-check", methods=["GET"])
@@ -177,15 +220,13 @@ def google_fact_check_search():
 
 
 @bp.route("/image-check", methods=["POST"])
-def image_check():
-    payload = request.get_json(silent=True) or {}
-    base64_image = str(payload.get("base64Image") or "").strip()
-    mime_type = str(payload.get("mimeType") or "image/jpeg").strip() or "image/jpeg"
-    if not base64_image:
-        return jsonify({"error": "Missing base64Image."}), 400
+@rate_limited
+@validated(ImageCheckRequest)
+def image_check(body):
     try:
-        analysis = analyze_image(base64_image, mime_type)       # Claude: AI estimate + OCR + description
-        result = media_verdict(analysis, payload.get("imageUrl"))  # Google Fact Check filter
+        analysis = analyze_image(body.base64Image, body.mimeType)  # Claude: AI estimate + OCR + description
+        provenance = inspect_image(body.base64Image)               # free metadata signals (AI label, C2PA, EXIF)
+        result = media_verdict(analysis, body.imageUrl, provenance)  # Google Fact Check filter
         extracted = analysis["extractedText"]
         text_claims, text_trust = None, None
         if extracted and len(extracted) > 30:
@@ -202,26 +243,39 @@ def image_check():
 
 
 @bp.route("/video-ai-check", methods=["POST"])
-def video_ai_check():
+@rate_limited
+@validated(VideoCheckRequest)
+def video_ai_check(body):
     """Frames sampled in the browser -> Claude judges them together -> Google Fact Check filter."""
-    payload = request.get_json(silent=True) or {}
-    frames = [f for f in (payload.get("frames") or []) if isinstance(f, str) and f]
-    if not frames:
-        return jsonify({"error": "No frames provided."}), 400
     try:
-        analysis = analyze_frames(frames, str(payload.get("mimeType") or "image/jpeg"))
-        return jsonify(media_verdict(analysis, payload.get("videoUrl")))
+        analysis = analyze_frames(body.frames, body.mimeType)
+        return jsonify(media_verdict(analysis, body.videoUrl))
     except RuntimeError as err:
         return jsonify({"error": str(err)}), 502
 
 
 @bp.route("/tiktok-fact-check", methods=["POST"])
-def tiktok_fact_check():
-    payload = request.get_json(silent=True) or {}
-    script = str(payload.get("script") or "").strip()
-    if not script:
-        return jsonify({"error": "Missing script."}), 400
+@rate_limited
+@validated(TikTokRequest)
+def tiktok_fact_check(body):
     try:
-        return jsonify(call_claude_tiktok(script))
+        return jsonify(call_claude_tiktok(body.script))
     except RuntimeError as err:
         return jsonify({"error": str(err)}), 502
+
+
+@bp.route("/feedback", methods=["POST"])
+@rate_limited
+@validated(FeedbackRequest)
+def save_feedback(body):
+    """'This is wrong' reports. Stored in the same cache backend; use them to grow the benchmark set."""
+    get_cache().add_feedback(body.model_dump(exclude_none=True))
+    return jsonify({"saved": True})
+
+
+@bp.route("/feedback", methods=["GET"])
+def list_feedback():
+    """Review reports (local use only)."""
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return jsonify({"error": "Feedback can only be read from the machine running the backend."}), 403
+    return jsonify({"feedback": get_cache().list_feedback()})

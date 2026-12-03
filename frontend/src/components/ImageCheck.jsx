@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { checkImageForAI, checkVideoForAI } from "../Api";
 import ClaimCard from "./ClaimCard";
+import ProvenanceNote from "./ProvenanceNote";
 import TrustBadge from "./TrustBadge";
 
 const VERDICT_LABEL = {
@@ -213,6 +214,8 @@ export default function ImageCheck() {
             </div>
           )}
 
+          <ProvenanceNote provenance={result.provenance} />
+
           {/* AI detection card */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -221,7 +224,7 @@ export default function ImageCheck() {
                   {VERDICT_LABEL[result.verdict] || result.verdict}
                 </span>
                 <span className="text-[11px] text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
-                  Claude estimate
+                  {result.estimate === false ? "Backed by evidence" : "Claude estimate"}
                 </span>
               </div>
               <div className="flex items-center gap-2.5 flex-1 min-w-[160px]">

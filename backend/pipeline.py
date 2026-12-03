@@ -22,11 +22,24 @@ from trust import calculate_page_trust, score_claim
 
 PIPELINE_VERSION = 2
 
+# Stage names reported to `progress` callbacks (the UI shows them as a progress bar).
+STAGES = ("extracting", "factchecking", "verifying", "scoring")
 
-def run_fact_check(text, source_language_name=None, source_language=None, snippets=None):
+
+def run_fact_check(text, source_language_name=None, source_language=None, snippets=None, progress=None):
+    """progress: optional callable(stage, info_dict) so a caller can show live status (see STAGES)."""
+    def report(stage, **info):
+        if progress:
+            try:
+                progress(stage, info)
+            except Exception:  # a broken progress listener must never break the check
+                pass
+
+    report("extracting")
     claims = extract_claims(text, source_language_name, source_language, snippets)
     if not claims:
         return {"claims": [], "pageTrust": None, "pipelineVersion": PIPELINE_VERSION}
+    report("factchecking", claims=len(claims))
     google = lookup_claims(claims)
 
     # Cost saver: claims that fact-checkers have clearly settled are verified without paid web searches.
@@ -36,6 +49,8 @@ def run_fact_check(text, source_language_name=None, source_language=None, snippe
         clear = s["consensus"] in ("supports", "refutes") and s["counts"]["supports" if s["consensus"] == "refutes" else "refutes"] == 0
         (settled if config.SKIP_SEARCH_WHEN_FACTCHECKED and clear else open_).append(i)
 
+    report("verifying", claims=len(claims), searched=len(open_), settled=len(settled))
+
     def run(indexes, use_search):
         return verify_claims([claims[i] for i in indexes], [google[i] for i in indexes], use_search=use_search)
 
@@ -44,6 +59,7 @@ def run_fact_check(text, source_language_name=None, source_language=None, snippe
         f_settled = pool.submit(run, settled, False)
         by_index = dict(zip(open_, f_open.result())) | dict(zip(settled, f_settled.result()))
 
+    report("scoring")
     verified = validate_claim_sources([by_index[i] for i in range(len(claims))])
     scored = []
     for i, (c, g) in enumerate(zip(verified, google)):
@@ -69,10 +85,21 @@ def _verdict(score):
     return "UNCERTAIN"
 
 
-def media_verdict(analysis, image_url=None):
+def media_verdict(analysis, image_url=None, provenance=None):
     """Combine Claude's visual estimate with what fact-checkers have published about this media."""
     score = analysis["aiLikelihood"] / 100
     adjustments, flags = [], []
+    capped = True  # pixels alone never give near-certainty
+
+    # Free metadata signals (see provenance.py). An embedded AI label is strong; camera EXIF is only a nudge.
+    prov = provenance or {}
+    if prov.get("verdict") == "ai_marker":
+        score = max(score, 0.95); capped = False
+        adjustments.append(("The file's own metadata says it was made by AI", "+"))
+        flags.append("Embedded metadata labels this file as AI-generated: " + "; ".join(prov.get("aiMarkers", [])[:2]))
+    elif prov.get("verdict") == "camera_metadata":
+        score = max(0.0, score - 0.10)
+        adjustments.append(("Camera metadata present (can be forged)", "-"))
 
     # Strong evidence: a reverse-image match means fact-checkers reviewed THIS image.
     exact = search_image(image_url) if image_url else []
@@ -82,7 +109,6 @@ def media_verdict(analysis, image_url=None):
     related = [r for q in queries for r in search_text(q, page_size=3) if r["url"] not in {e["url"] for e in exact}][:5]
     related_summary = summarize(related)
 
-    capped = True  # pixels alone never give near-certainty
     if exact_summary["aiFlagged"]:
         score = max(score, 0.92); capped = False
         adjustments.append(("Fact-checkers rated this exact image AI-generated", "+"))
@@ -115,4 +141,5 @@ def media_verdict(analysis, image_url=None):
         "exactMatch": bool(exact),
         "adjustments": [{"reason": r, "direction": d} for r, d in adjustments],
         "flags": flags,
+        "provenance": provenance,
     }

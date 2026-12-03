@@ -4,3 +4,5 @@ flask-cors>=4.0
 requests>=2.31
 youtube-transcript-api>=1.0
 firebase-admin>=6.0          # result cache in Firestore (project siasat-factcheck)
+pydantic>=2.5               # request validation
+Pillow>=10.0                 # image metadata (EXIF) check

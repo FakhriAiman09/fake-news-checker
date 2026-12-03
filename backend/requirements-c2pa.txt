@@ -1,0 +1,3 @@
+# Optional: verify C2PA Content Credential signatures on images (free, open source).
+# Without it the app still reports whether a C2PA manifest is present.
+c2pa-python>=0.9

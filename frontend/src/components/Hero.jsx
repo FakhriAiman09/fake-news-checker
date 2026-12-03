@@ -6,11 +6,11 @@ export default function Hero() {
       </div>
       <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight tracking-tight mb-4">
         Fact-check anything<br />
-        <span className="text-slate-400 dark:text-slate-500">in seconds.</span>
+        <span className="text-slate-400 dark:text-slate-500">and see the evidence.</span>
       </h1>
       <p className="text-slate-500 dark:text-slate-400 text-base sm:text-lg max-w-xl mx-auto leading-relaxed">
-        Verify YouTube videos, TikToks, images, or plain text. We will
-        extract every claim and gives you a verdict for each one.
+        Paste a YouTube link, a video, an image or plain text. Siasat pulls out each claim,
+        checks it against published fact-checks and news from several regions, and shows you the evidence.
       </p>
     </div>
   );

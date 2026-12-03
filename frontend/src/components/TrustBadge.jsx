@@ -10,7 +10,7 @@ export default function TrustBadge({ score, compact = false }) {
 
   const { label, barClass, ringClass, textClass, bg } =
     s >= 70
-      ? { label: "Trustworthy",       barClass: "bg-emerald-400", ringClass: "ring-emerald-500/30", textClass: "text-emerald-400", bg: "bg-emerald-500/5 border-emerald-500/20" }
+      ? { label: "Mostly reliable",   barClass: "bg-emerald-400", ringClass: "ring-emerald-500/30", textClass: "text-emerald-400", bg: "bg-emerald-500/5 border-emerald-500/20" }
       : s >= 45
       ? { label: "Use caution",       barClass: "bg-amber-400",   ringClass: "ring-amber-400/30",   textClass: "text-amber-400",   bg: "bg-amber-400/5 border-amber-400/20" }
       : { label: "Likely unreliable", barClass: "bg-rose-500",    ringClass: "ring-rose-500/30",    textClass: "text-rose-400",    bg: "bg-rose-500/5 border-rose-500/20" };
@@ -56,7 +56,8 @@ export default function TrustBadge({ score, compact = false }) {
           />
         </div>
         <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 leading-snug">
-          AI verdict + independent fact-checkers
+          AI-assisted estimate from Claude, published fact-checks and news sources. Not a human fact-check.{" "}
+          <a href="#methodology" className="underline underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300">How it works</a>
         </p>
       </div>
     </div>
